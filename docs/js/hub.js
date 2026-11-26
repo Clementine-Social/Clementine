@@ -80,6 +80,7 @@ export function buildStatus(s, now = new Date(), { busyOf = () => [] } = {}) {
       overdue: od.slice(0, 5).map(x => ({ name: F.shortName(x.f), days: x.d })),
       money: (() => { const b = F.balances(s); let owed = 0, owe = 0; for (const v of Object.values(b)) v > 0 ? owed += v : owe -= v; return { owedToYou: Math.round(owed), youOwe: Math.round(owe) }; })(),
       roster: R.has() ? R.updatedAt() : null,
+      supplies: { need: L.bringNeeds(s, now) },   // what you bring to plans this week: Zest can put it on its list (and say when it is bought)
     },
   };
 }

@@ -1,10 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#12141f"/>
-  <defs><radialGradient id="g" cx="38%" cy="36%" r="70%"><stop offset="0" stop-color="#ffc39a"/><stop offset=".5" stop-color="#ff6a3d"/><stop offset="1" stop-color="#c63d14"/></radialGradient></defs>
-  <circle cx="256" cy="282" r="158" fill="url(#g)"/>
-  <g fill="#e2582d" opacity=".55"><circle cx="196" cy="246" r="6"/><circle cx="236" cy="216" r="5"/><circle cx="300" cy="236" r="6"/><circle cx="324" cy="300" r="5"/><circle cx="276" cy="338" r="6"/><circle cx="206" cy="326" r="5"/><circle cx="252" cy="282" r="4"/></g>
-  <path d="M256 128c-6-34 10-62 40-74" fill="none" stroke="#5a3a1c" stroke-width="14" stroke-linecap="round"/>
-  <path d="M262 112c34-40 96-44 128-16-30 36-92 44-128 16z" fill="#3fbf6a"/>
-  <path d="M262 112c40-6 80-10 118-12" fill="none" stroke="#2b8f4c" stroke-width="5" stroke-linecap="round"/>
-  <ellipse cx="200" cy="222" rx="34" ry="20" fill="#fff" opacity=".28" transform="rotate(-30 200 222)"/>
+  <!-- Clementine: the family's segment wheel (claude/signature.md) on a plum-ink tile; its rose segment is handed out of the wheel, a piece shared with a friend -->
+  <rect width="512" height="512" rx="112" fill="#1e1428"/>
+  <g transform="translate(22 36) scale(13)">
+    <circle cx="16" cy="16" r="14.5" fill="#ff7a1a"/>
+    <circle cx="16" cy="16" r="11.5" fill="#ffd9b8"/>
+    <path d="M16 16L28.56 23.25A14.5 14.5 0 0 1 16 30.5Z" fill="#1e1428"/>
+    <g fill="none" stroke="#ff7a1a" stroke-width="1.4" stroke-linecap="round"><path d="M16 16V4.5M16 16L25.96 10.25M16 16L6.04 21.75M16 16L6.04 10.25"/></g>
+    <circle cx="16" cy="16" r="1.8" fill="#e0600a"/>
+    <g transform="translate(4.2 -0.6) rotate(-14 22 23)"><path d="M16 16L28.56 23.25A14.5 14.5 0 0 1 16 30.5Z" fill="#ff7a1a" stroke="#ff7a1a" stroke-width=".6" stroke-linejoin="round"/><path d="M17 17.8L26.2 22.5A11.7 11.7 0 0 1 16.6 28Z" fill="#ff4f7b"/></g>
+  </g>
 </svg>

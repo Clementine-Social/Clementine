@@ -13,7 +13,7 @@ const clean = async (p, sel, what) => {
   check(!/hit a problem|could not be shown/.test(txt), `${what}: no crash card`);
   return txt;
 };
-for (const [w, hgt, time] of [[390, 844, '2026-11-16T09:30:00+03:00'], [320, 640, '2026-11-18T02:30:00+03:00'], [1500, 900, '2026-11-16T19:30:00+03:00']]) {
+for (const [w, hgt, time] of [[390, 844, '2026-11-16T09:30:00+03:00'], [320, 640, '2026-11-18T02:30:00+03:00'], [1500, 900, '2026-11-16T19:30:00+03:00'], [1700, 960, '2026-11-16T12:30:00+03:00']]) {
   console.log(`${w}px at ${time.slice(5, 16)}`);
   const { p, ctx, errors } = await page(browser, { width: w, height: hgt, time, seed: state, shifts });
   await p.goto(url); await sleep(500);
@@ -57,11 +57,20 @@ for (const [w, hgt, time] of [[390, 844, '2026-11-16T09:30:00+03:00'], [320, 640
   check(/Ask about next time[\s\S]*board exam/i.test(await p.locator('.sheet').innerText()), 'profile shows what to ask');
   await p.click('.sheet button:has-text("＋ Add") >> nth=0'); await sleep(400); await clean(p, '.sheet', 'life event'); await p.keyboard.press('Escape'); await sleep(350);
   await p.click('nav.tabs button[data-view=today]'); await sleep(200);
-  check(/Ask about/.test(await p.locator('#view-today').innerText()), 'Today shows what to ask');
+  if (await p.locator('#view-today .nd-more').count()) { await p.click('#view-today .nd-more'); await sleep(250); }
+  check(/board exam/i.test(await p.locator('#view-today').innerText()), 'Today shows what to ask');
   await sheetCheck(() => p.click('#view-today .td-face >> nth=0'), 'face menu');
-  await sheetCheck(() => p.click('#view-today .td-hero-top button:has-text("Edit")'), 'faces on Today');
-  await sheetCheck(() => p.click('#view-today .td-acts button:has-text("Log a call")'), 'log a call');
-  await sheetCheck(() => p.click('#view-today .td-acts button:has-text("Share my free time")'), 'share free time');
+  await sheetCheck(() => p.click('#view-today .nx-faces button:has-text("Edit")'), 'faces on Today');
+  check(await p.locator('#view-today .gl-ring svg circle.fg').count() === 3, 'Today shows three rings');
+  check(w >= 1600 ? await p.locator('#board .bd-card').count() >= 3 : !(await p.locator('#board .bd-card').count()), w >= 1600 ? 'the people board fills the right column' : 'no board on narrower screens');
+  if (w < 1600) await sheetCheck(() => p.click('#fab'), 'the + sheet');
+  await p.keyboard.press('+'); await sleep(350);
+  await sheetCheck(() => p.click('.sheet .ad-item:has-text("Log a call")'), 'log a call');
+  await p.keyboard.press('+'); await sleep(350);
+  await p.click('.sheet .ad-item:has-text("Share my free time")'); await sleep(400); await clean(p, '.sheet', 'share free time');
+  await p.click('.sheet .lang-chips button:has-text("Both")'); await sleep(150);
+  check(/أنا فاضي|No free time/.test(await p.locator('.sheet textarea').inputValue()), 'free time can be sent in Arabic too');
+  await p.keyboard.press('Escape'); await sleep(350);
   await p.click('nav.tabs button[data-view=outings]'); await sleep(200);
   await sheetCheck(() => p.click('#view-outings .item.clickable >> nth=0'), 'outing sheet');
   await sheetCheck(() => p.click('#view-outings button:has-text("Settle up") >> nth=0'), 'settle up');

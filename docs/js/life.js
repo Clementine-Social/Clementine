@@ -230,3 +230,40 @@ export function rsvpLine(o) {
 }
 /** Food notes of the people coming, for the host: [{f, food}]. */
 export const foodNotes = (s, o) => (o?.who || []).map(id => s.friends?.[id]).filter(f => f?.food).map(f => ({ f, food: f.food }));
+
+// ════════════════════════════════════════ something shared to Clementine (the installed app is a share target)
+/** Text, a link or a contact shared from another app → what it most likely is. Pure. → {text, url, place, phone, name, date} */
+export function parseShared({ title = '', text = '', url = '' } = {}) {
+  const all = `${title}\n${text}\n${url}`.trim(), clean = (x) => String(x || '').replace(/\s+/g, ' ').trim();
+  const link = url || (all.match(/https?:\/\/\S+/) || [''])[0];
+  let place = '';
+  const gm = /\/maps\/place\/([^/@?]+)/.exec(link); if (gm) place = decodeURIComponent(gm[1].replace(/\+/g, ' '));
+  if (!place && /maps\.app\.goo\.gl|goo\.gl\/maps|google\.[a-z.]+\/maps|maps\.apple\.com/.test(link)) place = clean(title) || clean(text.replace(link, '').split('\n')[0]);
+  const phone = (all.match(/(?:\+|00)?\d[\d\s-]{7,}\d/) || [''])[0].replace(/[\s-]/g, '');
+  const name = /^BEGIN:VCARD/im.test(all) ? (/^FN[^:]*:(.*)$/im.exec(all)?.[1] || '').trim() : '';
+  return { text: clean(text.replace(link, '')) || clean(title), url: link, place: clean(place).slice(0, 80), phone: phone.length >= 9 ? phone : '', name };
+}
+
+// ════════════════════════════════════════ apps working together (status.json loops, never writes: Calamansi 2.0.0)
+/** What you are bringing to plans in the next week, for Zest's shopping list (extra.supplies.need): [{name, level, since, for}]. */
+export function bringNeeds(s, now = new Date(), days = 7) {
+  const t = keyOf(now), until = keyOf(addDays(startOfDay(now), days)), out = [], seen = new Set();
+  for (const o of F.outingList(s)) {
+    if (!o.planned || o.date < t || o.date > until) continue;
+    for (const b of o.bring || []) { const k = String(b.item || '').trim().toLowerCase(); if (b.who !== 'me' || b.done || !k || seen.has(k)) continue; seen.add(k); out.push({ name: String(b.item).trim().slice(0, 60), level: 'out', since: keyOf(new Date(o.at || now)), for: `${o.what || 'Meet-up'} ${o.date}` }); }
+  }
+  return out;
+}
+/** Zest says what was bought (extra.shopping.bought: [{name, date}]): your bring items with the same name, bought on or after
+ *  the plan was made, are ticked. Only Clementine's own data changes. → {state, ticked: [item names]} */
+export function boughtFrom(s, bought, now = new Date()) {
+  const list = Array.isArray(bought) ? bought.filter(b => b && typeof b.name === 'string' && /^\d{4}-\d\d-\d\d$/.test(b.date || '')) : [];
+  if (!list.length) return { state: s, ticked: [] };
+  const t = keyOf(now), ticked = []; let out = s;
+  for (const o of F.outingList(s)) {
+    if (!o.planned || o.date < t || !o.bring?.length) continue; const made = keyOf(new Date(o.at || 0)); let ch = false;
+    const bring = o.bring.map(b => { if (b.who !== 'me' || b.done) return b; const k = String(b.item || '').trim().toLowerCase(); if (list.some(x => x.name.trim().toLowerCase() === k && x.date >= made)) { ch = true; ticked.push(b.item); return { ...b, done: true }; } return b; });
+    if (ch) out = { ...out, outings: { ...out.outings, [o.id]: { ...o, bring, at: Date.now() } } };
+  }
+  return { state: out, ticked };
+}

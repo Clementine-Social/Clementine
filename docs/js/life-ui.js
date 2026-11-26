@@ -5,6 +5,7 @@ import * as F from './social.js';
 import * as L from './life.js';
 import * as SU from './social-ui.js';
 import * as PE from './person-ui.js';
+import * as X from './extras.js';
 
 let ctx = null;
 export function initLife(c) { ctx = c; }
@@ -198,4 +199,20 @@ export function rsvpSheet(o, after = () => {}) {
     food.length ? h('div', { class: 'card warn' }, h('div', { class: 'title' }, '🍽 Food notes'), food.map(x => h('div', { class: 'small' }, `${F.shortName(x.f)}: ${x.food}`))) : null,
     h('div', { class: 'tiny dim' }, 'Mark what people told you in the group chat. Clementine never messages anyone for you.')]);
   after();
+}
+
+// ════════════════════════════════════════ shared to Clementine
+/** A link, a place or a message shared from another app: propose what to do with it. Nothing is saved until you pick. */
+export function sharedSheet(input) {
+  const x = L.parseShared(input), s = S();
+  const go = (fn) => () => { box.close(); setTimeout(fn, 0); };
+  const item = (ic, t, sub, run) => h('button', { class: 'ad-item', onClick: run }, h('span', { class: 'ad-ic', 'aria-hidden': 'true' }, ic), h('span', { class: 'grow' }, h('b', {}, t), h('small', {}, sub)));
+  const box = ctx.sheet([h('h2', {}, 'Shared to Clementine'),
+    h('div', { class: 'card', style: { margin: '8px 0' } }, x.place ? h('div', {}, h('b', {}, `📍 ${x.place}`)) : null, x.text ? h('div', { class: 'small', dir: 'auto' }, x.text.slice(0, 280)) : null, x.url ? h('div', { class: 'tiny dim', style: { overflowWrap: 'anywhere' } }, x.url) : null),
+    h('div', { class: 'ad-grid' },
+      x.place || x.url ? item('📝', 'Log an outing here', x.place || 'with the link in the notes', go(() => SU.outingSheet(null, { where: x.place, notes: [x.text, x.url].filter(Boolean).join('\n') }))) : null,
+      item('💬', 'Plan a meet-up', x.place ? `at ${x.place}` : 'from this message', go(() => SU.inviteSheet([], null, x.place ? `Meet at ${x.place}` : x.text.slice(0, 60)))),
+      x.place || x.url ? item('⭐', 'Add to the wishlist', 'a place to try with someone', go(() => { ctx.update(y => X.saveWish(y, { name: x.place || x.text.slice(0, 60) || 'Shared place', url: x.url, note: x.place ? x.text : '' })); toast('Added to the wishlist', 'ok', { action: { label: 'Open', run: () => ctx.go('plans') } }); })) : null,
+      x.phone || x.name ? item('🙂', 'Add as a person', [x.name, x.phone].filter(Boolean).join(', '), go(() => SU.friendSheet(null, { name: x.name, phone: x.phone }))) : null,
+      F.friendList(s).length ? item('👂', 'Something to ask someone', 'pick who, it comes up before you see them', go(() => { const b2 = ctx.sheet([h('h2', {}, 'Who is it about?'), h('div', { class: 'ci-row' }, F.friendList(S()).map(f => h('button', { class: 'ci-person', onClick: () => { b2.close(); ctx.update(y => L.addAsk(y, { who: f.id, text: (x.place ? `About ${x.place}` : x.text || x.url).slice(0, 140) })); toast(`Saved to ask ${F.shortName(f)}`, 'ok'); } }, av(f, { size: 40 }), h('b', {}, F.shortName(f)))))]); })) : null)]);
 }

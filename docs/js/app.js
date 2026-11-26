@@ -15,6 +15,11 @@ import * as PU from './people-ui.js';
 import * as XU from './plans-ui.js';
 import * as PE from './person-ui.js';
 import * as LU from './life-ui.js';
+import * as L from './life.js';
+import { initPad } from './gamepad.js';
+import * as BD from './board.js';
+import * as CL from './claudeloop.js';
+import * as LP from './loop-ui.js';
 import * as AV from './avatar.js';
 import { checkBackup, describeCounts } from './backup-check.js';
 import { h, toast, keyOf, fromKey, addDays, startOfDay, fmtDate, pad2, DAY_NAMES, MONTHS, uid } from './util.js';
@@ -38,6 +43,17 @@ const $ = (s, el = document) => el.querySelector(s);
 const S = () => store.get();
 
 // ---------------- boot ----------------
+/** Idle power budget (Mephisto 13.10.0): after 20 s without input, or while the tab is hidden, every animation pauses
+ *  (html.idle), so a phone in a pocket or the Steam Deck on the desk is not kept busy drawing. Any input wakes it at once. */
+function watchIdle() {
+  const root = document.documentElement; let t = null;
+  const wake = () => { if (root.classList.contains('idle')) root.classList.remove('idle'); clearTimeout(t); t = setTimeout(() => root.classList.add('idle'), 20000); };
+  for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'focusin']) addEventListener(ev, wake, { passive: true, capture: true });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { clearTimeout(t); root.classList.add('idle'); } else wake(); });
+  wake();
+}
+addEventListener('error', (e) => CL.logError(e.error || e.message, e.filename ? `${e.filename.split('/').pop()}:${e.lineno}` : 'window', VERSION));
+addEventListener('unhandledrejection', (e) => CL.logError(e.reason, 'promise', VERSION));
 async function boot() {
   applyTheme(); watchSheets();
   await store.init().catch(e => console.warn('device store', e));   // IndexedDB's copy (other tabs, a big state) before the first screen
@@ -62,13 +78,15 @@ async function boot() {
     else if (e.key === 'l') { SU.outingSheet(null); e.preventDefault(); }
     else if (e.key === 'c') { PE.touchSheet(); e.preventDefault(); }
     else if (e.key === 'a') { PE.availabilitySheet(); e.preventDefault(); }
+    else if (e.key === '+') { SU.addSheet(); e.preventDefault(); }
     else if (e.key === '?') { shortcutsSheet(); e.preventDefault(); }
   });
   window.addEventListener('online', () => { rt.online = true; renderSync(); flushOutbox().then(render).catch(() => {}); });
   window.addEventListener('offline', () => { rt.online = false; renderSync(); });
-  const sub = { S, update: (fn) => store.update(fn), revert: store.revert, sheet: (c) => sheet(c), render: () => render(), go: (v, p) => go(v, p), busyOf, addEvent, removeEvent, editMe, cheer, googleBirthdays: () => G.listBirthdays(), signedIn: () => G.isSignedIn() || G.wasSignedIn(), personSheet: (k) => PU.personSheet(k), freePart: SU.freePart };
-  SU.initSocial(sub); PU.initPeople(sub); XU.initPlans(sub); PE.initPerson(sub); LU.initLife(sub);
+  const sub = { reviewSheet: (w) => LP.reviewSheet(w), S, update: (fn) => store.update(fn), revert: store.revert, sheet: (c) => sheet(c), render: () => render(), go: (v, p) => go(v, p), busyOf, addEvent, removeEvent, editMe, cheer, googleBirthdays: () => G.listBirthdays(), signedIn: () => G.isSignedIn() || G.wasSignedIn(), personSheet: (k) => PU.personSheet(k), freePart: SU.freePart };
+  SU.initSocial(sub); PU.initPeople(sub); XU.initPlans(sub); PE.initPerson(sub); LU.initLife(sub); BD.initBoard(sub); LP.initLoop({ ...sub, custom: () => CZ.custom(S()), setCustom: CZ.setCustom });
   store.subscribe(() => { applyTiming(); render(); publishSoon(); });
+  document.getElementById('fab')?.addEventListener('click', () => SU.addSheet());
   store.onRemoteSync(scheduleRemoteSave);
   try { if (localStorage.getItem(DIRTY_KEY)) rt.saveDirty = true; } catch {}
   loadCachedEvents(); R.load(); loadHubCache(); G.loadSeen(Object.keys(S().friends || {}).length > 0 && !store.recovery);
@@ -76,6 +94,7 @@ async function boot() {
   handleIncoming();
   if (!rt.handled) show(location.hash.replace('#', '') || CZ.custom(S()).start);
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  initPad({ tabs: () => CZ.visibleTabs(S()), show, back: () => { if (!closeTopSheet()) history.back(); } });   // Steam Deck / any controller: A select, B back, D-pad focus, L/R tabs
   const cid = S().settings.clientId;
   G.onAuthChange(() => { renderSync(); render(); });
   G.onLateToken(() => { toast('Signed in', 'ok'); refreshAll(true, { full: true }); });   // Google answered after reporting its window closed
@@ -99,6 +118,7 @@ async function boot() {
   });
   window.addEventListener('pagehide', () => { store.flushDevice(); flushRemoteSave(); });
   setInterval(() => { if (document.visibilityState === 'visible' && G.isSignedIn() && rt.online && Date.now() - (S().google.lastSync || 0) > 5 * 60000) refreshAll(false); }, 60000);
+  watchIdle();
   renderSync();
 }
 function applyTiming() { F.setTiming(CZ.custom(S()).social); applyLook(); }
@@ -127,6 +147,9 @@ function handleIncoming() {
     if (from === 'citrus') { rt.fromCitrus = true; try { sessionStorage.setItem('clementine.fromCitrus', '1'); } catch {} }
     else { try { if (sessionStorage.getItem('clementine.fromCitrus')) rt.fromCitrus = true; } catch {} }   // kept over a reload
     if (from === 'mandarin') rt.fromMandarin = true;
+    // shared from another app (manifest share_target): a link, a place, a message or a contact → a proposal, nothing saved yet
+    const shared = !action && (q.get('text') || q.get('url') || q.get('title')) ? { title: q.get('title') || '', text: q.get('text') || '', url: q.get('url') || '' } : null;
+    if (shared) { history.replaceState(null, '', location.pathname + '#today'); rt.handled = true; show('today'); setTimeout(() => LU.sharedSheet(shared), 300); return; }
     const target = DO[action] || DO[location.hash.replace('#', '')] || null;
     if (q.toString()) history.replaceState(null, '', location.pathname + (target ? `#${target[0]}` : location.hash || '#today'));
     if (!target) return;
@@ -171,16 +194,26 @@ function go(view, part) {
   if (view === 'free' && part) SU.freePart(part);
   show(view);
 }
-function show(view) {
+function show(view, opts = {}) {
   view = OLD[view] || view;
   if (!VIEWS.includes(view)) view = 'today';
   rt.view = view;
   for (const s of document.querySelectorAll('section.view')) s.classList.toggle('active', s.id === `view-${view}`);
   for (const b of document.querySelectorAll('nav.tabs button')) { b.classList.toggle('active', b.dataset.view === view); if (b.dataset.view === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
-  history.replaceState(null, '', `#${view}`);
+  // System Back steps back inside the app (Galen 7.1.0): any tab other than Today sits on its own history entry, so Back
+  // from People returns to Today instead of leaving Clementine; sheets add their own entry on top (watchSheets).
+  const st = history.state;
+  if (view !== 'today' && !st?.cTab) history.pushState({ cTab: 1 }, '', `#${view}`);
+  else if (view === 'today' && st?.cTab && !opts.fromBack) { tabSelfBack = true; history.back(); }
+  else history.replaceState(st?.cTab ? { cTab: 1 } : null, '', `#${view}`);
   render();
   window.scrollTo(0, 0);
 }
+let tabSelfBack = false;
+addEventListener('popstate', () => {
+  if (tabSelfBack) { tabSelfBack = false; return; }
+  if (!history.state?.cTab && !history.state?.cSheet && !topSheet() && rt.view !== 'today') show('today', { fromBack: true });
+});
 function render() {
   applyTabs(CZ.custom(S()));
   const fn = { today: SU.renderToday, free: SU.renderFree, people: PU.renderPeople, outings: SU.renderOutings, plans: XU.renderPlans, more: renderMore }[rt.view] || SU.renderToday;
@@ -192,6 +225,7 @@ function render() {
   if (!el.querySelector('h1')) el.prepend(h('h1', { class: 'sr-only' }, VIEW_NAMES[rt.view] || 'Clementine'));
   if (focus) { const i = el.querySelector('.dir-search'); if (i) { i.focus({ preventScroll: true }); i.setSelectionRange(i.value.length, i.value.length); } }
   if (Math.abs(window.scrollY - y) > 2) window.scrollTo(0, y);
+  try { BD.renderBoard(rt.view); } catch (e) { console.error('board', e); }
   const pt = document.getElementById('pageTitle'), d = new Date(); if (pt) pt.textContent = rt.view === 'today' ? '' : `${DAY_NAMES[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;   // Today says the date in its own heading
 }
 function crashCard(e) {
@@ -329,7 +363,7 @@ async function refreshAllInner(manual, { full = false } = {}) {
     if (plan.state) await step('state', async () => { await pullState(); rt.stateLoaded = true; });
     await Promise.all([
       step('account', async () => { if (!S().google.email) { const u = await G.userInfo(); store.update(s => ({ ...s, google: { ...s.google, email: u.email } }), { remote: false, silent: true }); } }),
-      plan.hub || !rt.hub.at ? step('hub', () => syncHub({ full: plan.full })) : null,
+      plan.hub || !rt.hub.at || Date.now() - rt.hub.at > 10 * 60000 ? step('hub', () => syncHub({ full: plan.full })) : null,
       step('calendar', () => syncCalendar(manual || plan.full)),
     ]);
     // 3. queued calendar writes, unsaved local changes
@@ -344,6 +378,7 @@ async function refreshAllInner(manual, { full = false } = {}) {
     // 5. a daily snapshot on Drive (14 kept), then tell the other apps
     if (!problems.length) G.backupDaily(root, stripForRemote(S()), keyOf(new Date())).catch(e => console.warn('backup', e.message));
     await step('publish', publish);
+    if (!problems.length && CZ.custom(S()).loop.on) await step('claude', () => claudeLoop());
     store.update(s => ({ ...s, google: { ...s.google, lastSync: Date.now() } }), { remote: false, silent: true });
     rt.lastProblems = problems; rt.lastSyncMs = Math.round(performance.now() - t0); retryLater(problems); if (!problems.length) rt.lastGood = Date.now();
     if (manual) toast(problems.length ? 'Synced with issues — see Settings › Diagnostics' : 'Synced', problems.length ? 'err' : 'ok');
@@ -375,12 +410,35 @@ const HUB_KEY = 'clementine.hub';
 function loadHubCache() { try { const j = JSON.parse(localStorage.getItem(HUB_KEY) || 'null'); if (j && typeof j === 'object') rt.hub = { ...rt.hub, ...j }; } catch {} }
 function saveHubCache() { try { localStorage.setItem(HUB_KEY, JSON.stringify(rt.hub)); } catch {} }
 /** Read Mandarin's shifts.json (who works when) and, until the social parts are taken over, Citrus's state (once). Read only. */
+// ── the weekly Claude loop (claude/claude-loop.md): the packet goes out at most every 10 minutes (only when it changed), last
+// week's once more as final on the first sync of a new week, and reviews come in every 30 minutes (each file once)
+const LOOP_KEY = 'clementine.loop';
+const loopMem = () => { try { return JSON.parse(localStorage.getItem(LOOP_KEY) || '{}') || {}; } catch { return {}; } };
+const loopSave = (m) => { try { localStorage.setItem(LOOP_KEY, JSON.stringify(m)); } catch {} };
+async function claudeLoop({ force = false } = {}) {
+  const root = S().settings.driveFolder, m = loopMem(), now = Date.now(), wk = CL.weekStart(new Date());
+  const health = { errors: CL.errorLog(), failedSyncs: rt.lastProblems || [], recordsSetAside: store.recovery?.fixed || 0, ua: navigator.userAgent };
+  if (force || now - (m.sentAt || 0) > 10 * 60000) {
+    if (m.week && m.week !== wk && m.final !== m.week) { await G.writePacket(root, CL.buildPacket(S(), { version: VERSION, final: true, health, note: CZ.custom(S()).loop.note })); m.final = m.week; }
+    const p = CL.buildPacket(S(), { version: VERSION, health, note: CZ.custom(S()).loop.note }), fp = CL.packetFingerprint(p);
+    if (force || fp !== m.fp) { await G.writePacket(root, p); m.fp = fp; m.sentLabel = new Date().toLocaleString('en-GB', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); }
+    m.sentAt = now; m.week = wk; loopSave(m);
+  }
+  if (force || now - (m.readAt || 0) > 30 * 60000) {
+    const seen = new Set(m.seen || []), got = await G.readReviews(root, seen);
+    for (const f of got.reverse()) { const r = f.data && CL.parseReview(f.data, S()); if (r) store.update(x => CL.keepReview(x, r)); else rt.loopBad = (rt.loopBad || 0) + 1; seen.add(f.id); }
+    m.seen = [...seen].slice(-60); m.readAt = now; loopSave(m);
+  }
+}
 async function syncHub({ full = false } = {}) {
   const root = S().settings.driveFolder;
   const sh = await G.readOtherFile(root, 'mandarin', 'shifts.json').catch(() => null);
   if (sh?.data) { if (R.set(sh.data)) { rt.hub.shiftsAt = sh.modifiedTime || ''; rt.hub.shiftsError = ''; } else rt.hub.shiftsError = 'Mandarin’s shifts.json could not be read'; }
   else rt.hub.shiftsError = 'Mandarin has not published shifts.json yet';
   rt.hub.at = Date.now();
+  // Zest's buys tick your bring list (Zest publishes extra.shopping.bought; Clementine changes only its own plans)
+  const zest = await G.readOtherFile(root, 'zest', 'status.json').catch(() => null);
+  if (zest?.data?.extra?.shopping?.bought) { const before = S(), r = L.boughtFrom(before, zest.data.extra.shopping.bought); if (r.ticked.length) { store.replaceState(r.state, { bump: true, exact: before }); toast(`Bought in Zest: ${r.ticked.slice(0, 3).join(', ')} ticked off`, 'ok', { action: { label: 'Undo', run: () => { store.replaceState(before, { bump: true, exact: S() }); render(); } } }); } }
   if (!S().migrated) {
     const citrus = await G.readOtherFile(root, 'citrus', 'state.json').catch(() => null);
     if (citrus?.data && !S().migrated) offerMigration(citrus.data, 'Citrus on Drive');
@@ -503,7 +561,9 @@ function closeTopSheet() {
 }
 function shortcutsSheet() {
   const rows = [['1 – 5', 'Today, Free, People, Outings, Plans (in your tab order)'], [',', 'Settings'], ['/', 'Search people'], ['f', 'Find a day'], ['i', 'Plan a meet-up'], ['l', 'Log an outing'], ['c', 'Log a call or message'], ['a', 'Share my free time'], ['r', 'Sync with Google now'], ['Esc', 'close the top sheet or the search'], ['?', 'this list']];
-  sheet([h('h2', {}, 'Keyboard shortcuts'), h('div', { class: 'kv keys' }, rows.flatMap(([k, v]) => [h('kbd', {}, k), h('span', {}, v)]))]);
+  const pad = [['A', 'Press the focused button'], ['B', 'Back, or close the sheet'], ['D-pad', 'Move the focus'], ['L1 / R1', 'Previous or next tab'], ['Start', 'Settings']];
+  sheet([h('h2', {}, 'Keys and controller'), h('div', { class: 'kv keys' }, [...rows, ['+', 'Add or log anything']].flatMap(([k, v]) => [h('kbd', {}, k), h('span', {}, v)])),
+    h('h3', { style: { marginTop: '14px' } }, 'Steam Deck or any controller'), h('div', { class: 'kv keys' }, pad.flatMap(([k, v]) => [h('kbd', {}, k), h('span', {}, v)]))]);
 }
 // Back button closes the top sheet: one history entry guards all open sheets.
 let sheetGuard = false, sheetSelfBack = false, lastSheetClose = 0;
@@ -623,10 +683,8 @@ function customiseCard() {
       h('div', { class: 'cz-row' }, h('span', { class: 'grow small' }, 'Days in the Who is free grid'), h('select', { 'aria-label': 'Days in the grid', onChange: (e) => set('social', { days: +e.target.value }) }, [[0, 'Fit the screen'], [7, '7'], [10, '10'], [14, '14'], [21, '21']].map(([v, l]) => h('option', { value: v, selected: c.social.days === v }, l))))),
     sec('Today', 'which faces show, which cards, in what order',
       h('button', { class: 'btn sm', onClick: () => SU.facesSheet() }, 'Choose who shows in “Free with you today”'),
-      h('div', { class: 'tiny dim', style: { margin: '10px 0 4px' } }, 'Cards under the faces'),
-      ...c.today.sections.order.map((id, i) => { const lab = CZ.SECTIONS.find(x => x[0] === id)[1], hidden = c.today.sections.hidden.includes(id);
-        return h('div', { class: 'cz-row' }, h('span', { class: 'grow' }, lab), h('button', { class: 'btn sm ghost', 'aria-label': `Move ${lab} up`, disabled: i === 0, onClick: () => set('today', { sections: { ...c.today.sections, order: CZ.move(c.today.sections.order, id, -1) } }) }, '↑'), h('button', { class: 'btn sm ghost', 'aria-label': `Move ${lab} down`, disabled: i === c.today.sections.order.length - 1, onClick: () => set('today', { sections: { ...c.today.sections, order: CZ.move(c.today.sections.order, id, 1) } }) }, '↓'),
-          chip(!hidden, hidden ? 'Hidden' : 'Shown', () => set('today', { sections: { ...c.today.sections, hidden: CZ.toggleIn(c.today.sections.hidden, id) } }))); })),
+      h('div', { class: 'tiny dim', style: { margin: '10px 0 4px' } }, 'Today shows what is next, how it stands and what needs you (worst first, three at a time). Choose what it may bring up:'),
+      h('div', { class: 'chips' }, CZ.SECTIONS.map(([id, lab]) => { const on = !c.today.sections.hidden.includes(id); return chip(on, lab, () => set('today', { sections: { ...c.today.sections, hidden: CZ.toggleIn(c.today.sections.hidden, id) } })); }))),
     sec('Look', 'colour, shapes, spacing, celebrations',
       h('div', { class: 'tiny dim' }, 'Accent colour'), h('div', { class: 'cz-accents', role: 'radiogroup', 'aria-label': 'Accent colour' }, CZ.ACCENTS.map(([id, l, hex]) => h('button', { class: `cz-acc ${c.look.accent === id ? 'sel' : ''}`, role: 'radio', 'aria-checked': String(c.look.accent === id), style: { '--c': hex }, onClick: () => set('look', { accent: id }) }, h('i'), l))),
       h('div', { class: 'cz-row' }, h('span', { class: 'grow small' }, 'Shapes'), h('div', { class: 'seg' }, [['bubbly', 'Bubbly'], ['classic', 'Classic']].map(([k, l]) => h('button', { class: c.look.shape === k ? 'active' : '', 'aria-pressed': String(c.look.shape === k), onClick: () => set('look', { shape: k }) }, l)))),
@@ -689,6 +747,7 @@ function diagnosticsCard() {
 function renderMore() {
   const s = S(), signed = G.isSignedIn();
   const out = [h('h1', {}, 'Settings'), cloudCard(), h('div', { class: 'card' }, uiPicker()), customiseCard()];
+  out.push(LP.loopCard({ sendNow: async () => { if (!G.isSignedIn()) return toast('Sign in to Google first', 'err'); try { await claudeLoop({ force: true }); toast('Packet sent; reviews checked', 'ok'); render(); } catch (e) { toast(e.message, 'err'); } }, last: loopMem().sentLabel || '' }));
   const cid = h('input', { type: 'text', value: s.settings.clientId, placeholder: '1234567890-xxxx.apps.googleusercontent.com', spellcheck: false, 'aria-label': 'OAuth client ID' });
   out.push(h('div', { class: 'card' }, h('div', { class: 'title' }, 'Google'),
     h('div', { class: 'small muted' }, 'Drive keeps Clementine in step on all your devices and with your other apps (My Apps › hub › clementine), and brings who-works-when from Mandarin. Calendar takes your events out of your free time and holds your planned meet-ups.'),
@@ -737,5 +796,5 @@ function toggleRow(label, on, cb) {
   return h('div', { class: 'switch' }, h('span', { class: 'small' }, label), t);
 }
 
-window.__clementine = { refreshAll, publish, saveStateNow, pullState, store, G, R, F, rt, VERSION };   // for the console and the tests
+window.__clementine = { claudeLoop, CL, refreshAll, publish, saveStateNow, pullState, store, G, R, F, rt, VERSION };   // for the console and the tests
 boot();

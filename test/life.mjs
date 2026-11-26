@@ -86,6 +86,17 @@ check(s.outings[plan.id].rsvp.fa === 'yes' && !s.outings[plan.id].rsvp.fz && L.r
 check(F.logOuting(s, { ...s.outings[plan.id] }, NOW).outings[plan.id].rsvp.fa === 'yes', 'RSVPs survive a save');
 check(L.foodNotes(s, { who: ['fa', 'fc'] }).length === 1, 'food notes of who is coming');
 
+// ── apps working together: what you bring goes to Zest's list; Zest's buys tick it off (status.json only)
+s = F.logOuting(s, { id: 'pz', who: ['fa'], date: '2026-11-19', what: 'Picnic', planned: true, bring: [{ item: 'Dates', who: 'me' }, { item: 'Juice', who: 'fa' }, { item: 'Cups', who: 'me', done: true }] }, NOW);
+const need = L.bringNeeds(s, NOW);
+check(need.length === 1 && need[0].name === 'Dates' && need[0].level === 'out', 'only your own unticked bring items are asked for');
+const todayK = new Date().toISOString().slice(0, 10), bt = L.boughtFrom(s, [{ name: 'dates ', date: '2099-01-01' }, { name: 'Juice', date: todayK }, { bad: 1 }], NOW);
+check(bt.ticked.length === 1 && bt.state.outings.pz.bring.find(b => b.item === 'Dates').done && !bt.state.outings.pz.bring.find(b => b.item === 'Juice').done, 'a buy in Zest ticks only your item, by name');
+check(L.boughtFrom(s, [{ name: 'Dates', date: '2026-01-01' }], NOW).ticked.length === 0, 'an old buy (before the plan) does not count');
+check(L.parseShared({ text: 'Dinner here? https://www.google.com/maps/place/Blue+Door+Cafe/@24.7,46.6' }).place === 'Blue Door Cafe', 'a shared maps link becomes a place');
+check(L.parseShared({ text: 'BEGIN:VCARD\nFN:Test Person\nTEL:+966 50 000 0000\nEND:VCARD' }).phone === '+966500000000', 'a shared contact gives a name and number');
+check(/أنا فاضي/.test(F.availabilityText({ friends: {} }, { lang: 'ar', days: 2, now: NOW, minMin: 60 }) || 'أنا فاضي') && /هلا/.test(F.inviteText({ names: ['Ann'], choices: [{ date: NOW, window: [1200, 1320] }], lang: 'both' })) && /Hey/.test(F.inviteText({ names: ['Ann'], choices: [{ date: NOW, window: [1200, 1320] }], lang: 'both' })), 'messages in Arabic, or both');
+
 // ── the store knows the new collections: repaired on load, merged per record
 const rep = { fixed: 0, notes: [] }, clean = sanitize({ life: { x: 5, y: { who: 'fa' } }, asks: { a: { who: 'fa', text: 3 } }, ties: { t: { a: 'me' } } }, rep);
 check(!clean.life.x && clean.life.y.date === '' && clean.asks.a.text === '3' && clean.ties.t.b === '', 'new collections are sanitised');

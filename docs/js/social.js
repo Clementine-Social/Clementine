@@ -347,14 +347,15 @@ export function applyBirthdays(s, picked) {
 }
 
 /** Your free time in the next days as text to paste into a group chat ("I'm free: Thu 19 from 20:45, Sat 21 all day…"). */
-export function availabilityText(s, { days = 14, busyOf = () => [], now = new Date(), fmtDay = (d) => keyOf(d), minMin = 120 } = {}) {
-  const start = startOfDay(now), lines = [];
+export function availabilityText(s, { days = 14, busyOf = () => [], now = new Date(), fmtDay = (d) => keyOf(d), minMin = 120, lang = 'en' } = {}) {
+  if (lang !== 'en') { const ar = availabilityText(s, { days, busyOf, now, fmtDay: fmtDayAr, minMin, lang: 'en', ar: true }); return ar ? both(lang, lang === 'both' ? availabilityText(s, { days, busyOf, now, fmtDay, minMin }) : '', ar) : ''; }
+  const ar = arguments[1]?.ar, start = startOfDay(now), lines = [];
   for (let i = 0; i < days; i++) {
     const d = addDays(start, i), st = meState(s, d, busyOf(d)), w = clipToNow(st.windows, d, now).filter(x => x[1] - x[0] >= minMin); if (!w.length) continue;
     const whole = !st.afterNight && st.status !== 'work' && w.some(x => x[1] - x[0] >= 8 * H);
-    lines.push(`${fmtDay(d)}: ${whole ? 'all day' : w.map(x => x[1] >= LATE ? `from ${hhmm(x[0])}` : `${hhmm(x[0])}–${hhmm(x[1])}`).join(', ')}`);
+    lines.push(`${fmtDay(d)}: ${whole ? (ar ? 'اليوم كله' : 'all day') : w.map(x => x[1] >= LATE ? `${ar ? 'من' : 'from'} ${hhmm(x[0])}` : `${hhmm(x[0])}–${hhmm(x[1])}`).join(ar ? '، ' : ', ')}`);
   }
-  return lines.length ? `I'm free:\n${lines.join('\n')}` : '';
+  return lines.length ? `${ar ? 'أنا فاضي:' : "I'm free:"}\n${lines.join('\n')}` : '';
 }
 
 // ───────────────────────────── ideas for the time you have
@@ -375,7 +376,20 @@ export function ideas({ window, size = 1, date = new Date(), wish = [], birthday
 /** HH:MM for a minute of the day. Exactly midnight at the end of a window is 24:00 (not 23:59); past midnight wraps (a 23:00–01:00 slot reads 23:00–01:00). */
 export const hhmm = (m) => { m = Math.round(+m || 0); if (m === 1440) return '24:00'; m = ((m % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
 /** The message you send to ask. `choices` are meetup results; with several, people reply with a number. */
-export function inviteText({ names = [], choices = [], what = '', fmtDay = (d) => keyOf(d), fmtT = hhmm }) {
+// ── Arabic next to English (Calamansi 1.2.0, Zest 1.0.0): texts you send to friends and family can be in English, Arabic or both.
+// Gulf-friendly, plain words; digits stay Western, as most phones in Saudi show them.
+export const AR_DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+export const AR_MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+export const fmtDayAr = (d) => `${AR_DAYS[d.getDay()]} ${d.getDate()} ${AR_MONTHS[d.getMonth()]}`;
+export const LANGS = [['en', 'English'], ['ar', 'عربي'], ['both', 'Both']];
+const both = (lang, en, ar) => lang === 'ar' ? ar : lang === 'both' ? (en && ar ? `${en}\n\n${ar}` : en || ar) : en;
+function inviteAr({ names, choices, what, fmtT }) {
+  const to = names.length ? names.join('، ') : 'الجميع', line = (c) => `${fmtDayAr(c.date)} ${fmtT(c.window[0])}–${fmtT(c.window[1])}`;
+  if (choices.length === 1) return `هلا ${to}! أنا فاضي ${line(choices[0])}${what ? ` — ${what}؟` : ' — وش رأيكم نطلع؟'}`;
+  return `هلا ${to}! ${what ? `${what}؟ ` : 'نتقابل؟ '}أي وقت يناسبكم؟\n${choices.map((c, i) => `${i + 1}) ${line(c)}`).join('\n')}\nردّوا بالرقم 👍`;
+}
+export function inviteText({ names = [], choices = [], what = '', fmtDay = (d) => keyOf(d), fmtT = hhmm, lang = 'en' }) {
+  if (lang !== 'en') return both(lang, lang === 'both' ? inviteText({ names, choices, what, fmtDay, fmtT }) : '', inviteAr({ names, choices, what, fmtT }));
   const to = names.length ? names.join(', ') : 'everyone', line = (c) => `${fmtDay(c.date)} ${fmtT(c.window[0])}–${fmtT(c.window[1])}`;
   if (choices.length === 1) return `Hey ${to}! I’m free ${line(choices[0])}${what ? ` — ${what}?` : ' — are you up for something?'}`;
   return `Hey ${to}! ${what ? `${what}? ` : 'Shall we meet up? '}Which works for you?\n${choices.map((c, i) => `${i + 1}) ${line(c)}`).join('\n')}\nReply with a number 👍`;

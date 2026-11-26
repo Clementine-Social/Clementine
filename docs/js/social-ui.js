@@ -24,6 +24,12 @@ export const field = (label, ...inputs) => h('div', { class: 'field' }, label ? 
 const ini = (n) => String(n).replace(/^Dr\.?\s*/i, '').split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0]).join('').toUpperCase();
 export const av = (f, opts) => PU.ring(f, opts);
 export const dayLabel = (d) => `${DAY_SHORT[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}`;
+/** English / عربي / Both for texts you send (Settings keeps the last choice). */
+export function langChips(onPick) {
+  const cur = CZ.custom(S()).social.lang, box = h('div', { class: 'chips lang-chips', role: 'radiogroup', 'aria-label': 'Language of the message' });
+  const paint = (v) => box.replaceChildren(...F.LANGS.map(([id, l]) => h('button', { type: 'button', class: `chip ${v === id ? 'sel' : ''}`, role: 'radio', 'aria-checked': String(v === id), lang: id === 'ar' ? 'ar' : 'en', onClick: () => { ctx.update(x => CZ.setCustom(x, 'social', { lang: id })); paint(id); onPick(id); } }, l)));
+  paint(cur); return box;
+}
 export const win = (w) => `${F.hhmm(w[0])}–${F.hhmm(w[1])}`;
 /** Relative day only when it adds something the date does not already say. */
 export const rel = (d) => { const n = Math.round((startOfDay(d) - startOfDay(new Date())) / 864e5); return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n > 1 && n < 14 ? `in ${n} days` : ''; };
@@ -252,11 +258,11 @@ function nudgeCard() {
 
 export function inviteSheet(ids, meet = null, what = '') {
   const s = S(), fr = F.friendList(s), sel = new Set(ids || []); let choice = meet ? [meet] : [], idea = what, touched = false;
-  const body = h('div'), msgBox = h('textarea', { rows: 5, class: 'inp', 'aria-label': 'Message', onInput: () => { touched = true; } }), calc = () => (meet ? [] : F.meetups(S(), { ids: [...sel], busyOf, days: 21 }).filter(m => m.all || sel.size === 1).slice(0, 4));
+  const body = h('div'), msgBox = h('textarea', { rows: 5, class: 'inp', dir: 'auto', 'aria-label': 'Message', onInput: () => { touched = true; } }), calc = () => (meet ? [] : F.meetups(S(), { ids: [...sel], busyOf, days: 21 }).filter(m => m.all || sel.size === 1).slice(0, 4));
   const ideasFor = () => { const c = choice[0]; const wish = X.wishList(S()).filter(w => !w.with?.length || w.with.some(id => sel.has(id))).map(w => ({ name: w.name, icon: X.wishIcon(w.kind) })); return F.ideas({ window: c?.window, size: sel.size + 1, date: c?.date, wish, birthday: F.birthdays(S(), new Date(), 14).find(b => b.friend && sel.has(b.friend.id))?.name }); };
   // your own wording is never thrown away: once you have typed, only “Fresh text” rewrites it
   const fmtDay = (d) => `${DAY_SHORT[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}`;
-  const rebuildMsg = (force = false) => { if (touched && !force) return; touched = false; msgBox.value = choice.length ? F.inviteText({ names: [...sel].map(nameOf), choices: choice, what: idea, fmtDay, fmtT: F.hhmm }) : `Hey ${[...sel].map(nameOf).join(', ') || 'everyone'}! ${idea ? idea + '? ' : ''}When are you free?`; };
+  const rebuildMsg = (force = false) => { if (touched && !force) return; touched = false; const lang = CZ.custom(S()).social.lang; msgBox.value = choice.length ? F.inviteText({ names: [...sel].map(nameOf), choices: choice, what: idea, fmtDay, fmtT: F.hhmm, lang }) : lang === 'ar' ? `هلا ${[...sel].map(nameOf).join('، ') || 'الجميع'}! ${idea ? idea + '؟ ' : ''}متى تكونون فاضيين؟` : lang === 'both' ? `Hey ${[...sel].map(nameOf).join(', ') || 'everyone'}! ${idea ? idea + '? ' : ''}When are you free?\n\nهلا ${[...sel].map(nameOf).join('، ') || 'الجميع'}! ${idea ? idea + '؟ ' : ''}متى تكونون فاضيين؟` : `Hey ${[...sel].map(nameOf).join(', ') || 'everyone'}! ${idea ? idea + '? ' : ''}When are you free?`; };
   const saveBtn = h('button', { class: 'btn primary grow', onClick: async () => {
     if (!choice.length || !sel.size) return toast(sel.size ? 'Tick a time first' : 'Pick at least one friend', 'err');
     const who = [...sel];
@@ -277,7 +283,7 @@ export function inviteSheet(ids, meet = null, what = '') {
       meet ? h('div', { class: 'small', style: { margin: '10px 0' } }, `${dayLabel(meet.date)} · ${win(meet.window)}`) : [h('div', { class: 'tiny dim', style: { margin: '10px 0 4px' } }, 'Times that suit everyone selected (tick the ones to offer)'),
         opts.length ? opts.map(o => h('label', { class: 'item' }, h('input', { type: 'checkbox', checked: choice.some(c => c.key === o.key && c.window[0] === o.window[0]), onChange: (e) => { choice = e.target.checked ? [...choice, o] : choice.filter(c => c !== o && !(c.key === o.key && c.window[0] === o.window[0])); rebuildMsg(); syncSave(); } }), h('div', { class: 'grow' }, h('div', { class: 'name' }, dayLabel(o.date), ' · ', win(o.window)), h('div', { class: 'tiny dim' }, o.who.map(w => nameOf(w, o)).join(', '))))) : h('div', { class: 'small muted' }, sel.size ? 'No time when you are all free in the next 3 weeks. Try Find a day, or a poll.' : 'Pick at least one friend.')],
       h('div', { class: 'tiny dim', style: { margin: '10px 0 4px' } }, 'What to do'), h('div', { class: 'chips' }, ideas.map(i => h('button', { class: `chip ${idea === i.title ? 'sel' : ''}`, title: i.why, onClick: () => { idea = idea === i.title ? '' : i.title; paint(); if (touched) toast('Your own text is kept — tap “Fresh text” to rewrite it'); } }, `${i.icon} ${i.title}`))), idea ? h('div', { class: 'tiny dim' }, ideas.find(i => i.title === idea)?.why || '') : null,
-      h('div', { style: { height: '10px' } }), msgBox,
+      h('div', { style: { height: '10px' } }), langChips(() => rebuildMsg(true)), msgBox,
       h('div', { class: 'row wrap', style: { marginTop: '6px', gap: '6px' } }, h('button', { class: 'btn sm ghost', onClick: () => rebuildMsg(true) }, '↺ Fresh text'), h('span', { class: 'grow' }), h('button', { class: 'btn sm', onClick: async () => { try { await navigator.clipboard.writeText(msgBox.value); toast('Message copied'); } catch { msgBox.select(); toast('Select and copy the message', 'err'); } } }, 'Copy')),
       sel.size ? h('div', { class: 'sc-walist' }, [...sel].map(id => { const f = S().friends[id]; if (!f) return null; const u = F.waWith(f, msgBox.value, cc()); return u ? h('a', { class: 'btn sc-wa', href: u, target: '_blank', rel: 'noopener', title: `WhatsApp ${f.name}`, onClick: (e) => { e.currentTarget.href = F.waWith(f, msgBox.value, cc()); } }, h('span', {}, '💬'), h('span', { class: 'sc-wa-n' }, F.shortName(f))) : h('span', { class: 'btn sc-wa off', title: 'No usable number saved' }, h('span', { class: 'sc-wa-n' }, F.shortName(f)), h('small', {}, 'no number')); })) : null,
       h('div', { class: 'row wrap', style: { marginTop: '8px' } }, saveBtn));
@@ -419,43 +425,112 @@ export function facesSheet() {
 }
 
 /** Today: who you could see, what is coming, what is waiting on you — in the order you set (Settings › Customise › Today). */
+// ───────────────────────── 1.4: a calm Today (owner's note 25/11/2026: "crowded and messy"; Zest 1.2.0)
+// Three things only: what's next (one item, one main action, your faces under it), how it stands (rings, not sentences), and
+// what needs you (at most three, worst first, one action each, the rest behind "more"). Every way to add lives behind the +.
+let showAllNeeds = false;
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const relLow = (k) => { const t = relDay(fromKey(k)); return /^(Today|Tomorrow|Yesterday)$/.test(t) ? t.toLowerCase() : t; };
+const weekStartKey = (now) => { const d = startOfDay(now); d.setDate(d.getDate() - ((d.getDay() + 1) % 7)); return keyOf(d); };   // weeks start on Saturday
+function nextUp(s, now, today, faces, mineLeft, cz) {
+  const up = HUB.upcoming(s, now), soon = up.find(o => o.date <= keyOf(addDays(today, 1))), best = faces.find(x => x.window);
+  const when = (o) => `${relDay(fromKey(o.date))}${o.start != null ? ` at ${F.hhmm(o.start)}` : ''}`;
+  let body;
+  if (soon) {
+    body = [h('div', { class: 'nx-kicker' }, `Next · ${when(soon)}`),
+      h('div', { class: 'nx-main' }, h('div', { class: 'nx-who' }, soon.who.slice(0, 3).map(id => S().friends?.[id] ? av(S().friends[id], { size: 46 }) : null)), h('div', { class: 'grow' }, h('div', { class: 'nx-title' }, `${soon.what || 'Meet-up'}${soon.who.length ? ` with ${soon.who.map(w => nameOf(w, soon)).join(', ')}` : ''}`),
+        h('div', { class: 'small muted' }, [soon.where, L.rsvpLine(soon), soon.bring?.length ? `${soon.bring.filter(b => !b.done).length} to bring` : ''].filter(Boolean).join(' · ') || 'Planned'))),
+      h('div', { class: 'row wrap nx-acts' }, h('button', { class: 'btn primary', onClick: () => outingSheet(soon) }, 'Open the plan'), soon.who.length ? h('button', { class: 'btn', onClick: () => LU.rsvpSheet(soon) }, '🙋 Who’s coming') : null,
+        up.length > 1 ? h('button', { class: 'btn ghost', onClick: () => ctx.go('outings') }, `${plural(up.length - 1, 'more plan')}`) : null)];
+  } else if (best) {
+    const f = best.f, od = F.overdue(s, f), lc = F.lastContact(s, f.id);
+    body = [h('div', { class: 'nx-kicker' }, 'Free with you today'),
+      h('div', { class: 'nx-main' }, av(f, { size: 56, frac: best.frac }), h('div', { class: 'grow' }, h('div', { class: 'nx-title' }, `${F.shortName(f)}, ${win(best.window)}`),
+        h('div', { class: 'small muted' }, od ? `${days(od)} overdue for a catch-up` : lc ? `last in touch ${relLow(lc)}` : 'not in touch yet'))),
+      h('div', { class: 'row wrap nx-acts' }, h('button', { class: 'btn primary', onClick: () => inviteSheet([f.id], { date: today, key: keyOf(today), window: best.window }) }, '💬 Invite'), reachMini(f), h('button', { class: 'btn ghost', onClick: () => PU.profileSheet(f) }, 'Open'))];
+  } else {
+    body = [h('div', { class: 'nx-kicker' }, mineLeft.length ? 'Today' : 'No free time left today'),
+      h('div', { class: 'nx-title' }, mineLeft.length ? 'Nobody is free at the same time as you' : up[0] ? `Next plan: ${up[0].what || 'meet-up'}, ${when(up[0]).toLowerCase()}` : 'Plan something for another day'),
+      h('div', { class: 'row wrap nx-acts' }, up[0] && !mineLeft.length ? h('button', { class: 'btn primary', onClick: () => outingSheet(up[0]) }, 'Open the plan') : h('button', { class: 'btn primary', onClick: () => findSheet() }, '🔎 Find a day'), h('button', { class: 'btn', onClick: () => PU.touchSheet() }, '📞 Log a call'))];
+  }
+  const title = cz.today.show === 'pinned' ? 'Your pinned people' : cz.today.show === 'favs' ? 'Your favourites' : best && !soon ? 'Everyone free today' : 'Free with you today';
+  return h('section', { class: 'card hero nx lead' }, ...body,
+    h('div', { class: 'nx-faces' }, h('div', { class: 'nx-fh' }, h('span', {}, title), h('button', { class: 'gl-more', 'aria-label': 'Choose who shows here', onClick: () => facesSheet() }, 'Edit')),
+      faces.length ? h('div', { class: 'td-faces' }, faces.map(x => h('button', { class: `td-face ${x.window ? '' : 'busy'}`, onClick: () => faceMenu(x, today), 'aria-label': `${x.f.name}${x.window ? `, free with you ${win(x.window)}` : ', not free today'}` },
+        av(x.f, { size: 52, frac: x.frac, dim: !x.window }), h('b', {}, F.shortName(x.f)), h('small', {}, x.window ? `from ${F.hhmm(x.window[0])}` : 'busy')))) : h('div', { class: 'small muted' }, cz.today.show === 'pinned' ? 'Pin people with Edit to see them here.' : mineLeft.length ? 'Nobody free at the same time as you today.' : 'You are busy for the rest of the day.')));
+}
+/** How it stands, as rings: who you were in touch with this week, your circles, your streak. Tap → People › Circles. */
+function glance(s, now) {
+  const fr = F.friendList(s), wk = weekStartKey(now), cs = L.circles(s, now).filter(c => c.id), placed = cs.reduce((n, c) => n + c.people.length, 0), ok = cs.reduce((n, c) => n + c.ok, 0);
+  const touched = fr.filter(f => { const l = F.lastContact(s, f.id, now); return l && l >= wk; }).length, goal = Math.max(3, Math.min(10, cs.slice(0, 2).reduce((n, c) => n + c.people.length, 0) || 5));
+  const streak = L.weekStreak(s, now), next = streak < 4 ? 4 : streak < 12 ? 12 : Math.ceil((streak + 1) / 10) * 10;
+  const withCadence = fr.filter(f => F.cadence(f)), late = withCadence.filter(f => F.overdue(s, f, now) > 0).length;
+  const ring = (cls, frac, big, label) => h('div', { class: `gl-ring ${cls}` }, h('svg', { viewBox: '0 0 36 36', 'aria-hidden': 'true' }, h('circle', { cx: 18, cy: 18, r: 15.5, class: 'bg' }), h('circle', { cx: 18, cy: 18, r: 15.5, class: 'fg', style: { strokeDasharray: `${Math.max(0, Math.min(1, frac)) * 97.4} 100` } })),
+    h('div', { class: 'gl-txt' }, h('b', {}, big), h('span', {}, label)));
+  const open = () => ctx.go('people', 'circles');
+  return h('section', { class: 'card gl', role: 'button', tabindex: '0', 'aria-label': 'How you are doing with your people. Open your circles', onClick: open, onKeydown: (e) => { if (e.key === 'Enter') open(); } },
+    h('div', { class: 'gl-h' }, h('span', {}, 'How it stands'), h('span', { class: 'gl-more' }, 'Circles ›')),
+    h('div', { class: 'gl-rings' }, ring('r-week', touched / goal, `${touched}`, `in touch this week (aim ${goal})`),
+      placed ? ring('r-circ', ok / placed, `${ok}/${placed}`, 'circles in touch') : ring('r-circ', withCadence.length ? (withCadence.length - late) / withCadence.length : 0, `${withCadence.length - late}/${withCadence.length}`, 'not overdue'),
+      ring('r-streak', streak / next, `${streak}`, `week${streak === 1 ? '' : 's'} in a row`)));
+}
+/** Only what needs you, worst first: three at most, the rest behind "more". Each says one thing and offers one action. */
+function needsYou(s, now, due, cz) {
+  const hidden = cz.today.sections.hidden, items = [];
+  const add = (id, sev, ic, title, sub, label, run, face = null) => { if (!hidden.includes(id)) items.push({ id, sev, ic, title, sub, label, run, face }); };
+  for (const o of due.slice(0, 3)) add('due', 3, '📅', `Did ${o.what ? o.what.toLowerCase() : 'the meet-up'} happen?`, `${relDay(fromKey(o.date))}${o.who.length ? `, with ${o.who.map(w => nameOf(w, o)).join(', ')}` : ''}`, 'Yes, log it', (e) => { ctx.cheer(e.currentTarget); ctx.update(x => F.logOuting(x, { ...o, planned: false })); toast('Logged: last-seen dates updated', 'ok', { action: { label: 'It didn’t', run: () => cancelOuting(S().outings[o.id] || o, 'Marked as not happened') } }); });
+  for (const b of F.birthdays(s, now, 7).slice(0, 4)) add('birthdays', b.inDays === 0 ? 3.2 : b.inDays === 1 ? 2.6 : 1.9 - b.inDays * 0.05, '🎂', `${b.birthday ? `${b.name}’s birthday` : `${b.name}: ${b.label}`} ${b.inDays === 0 ? 'today' : b.inDays === 1 ? 'tomorrow' : `in ${days(b.inDays)}`}`, b.age ? (b.birthday ? `turns ${b.age}` : `${b.age} years`) : b.friend?.gifts?.length ? `gift idea: ${b.friend.gifts[0].text || b.friend.gifts[0]}` : '', b.friend ? (b.inDays <= 1 ? 'Say it' : 'Open') : 'Card', () => b.friend ? (b.inDays <= 1 && F.links(b.friend, cc()).wa ? window.open(F.links(b.friend, cc()).wa, '_blank', 'noopener') : PU.profileSheet(b.friend)) : ctx.personSheet(b.key), b.friend);
+  for (const x of L.asksNow(s, now).slice(0, 3)) add('asks', x.why === 'seeing' ? 2.4 : 2.1, '👂', x.a.text, `${F.shortName(x.f)}, ${x.why === 'seeing' ? `you see them ${relLow(x.date)}` : 'to ask'}`, 'Asked', (e) => { ctx.cheer(e.currentTarget); ctx.update(y => L.doneAsk(y, x.a.id, true)); toast('Asked', 'ok', { action: { label: 'Undo', run: () => ctx.update(y => L.doneAsk(y, x.a.id, false)) } }); }, x.f);
+  const od = F.friendList(s).map(f => ({ f, d: F.overdue(s, f, now) })).filter(x => x.d > 0).sort((a, b) => b.d - a.d);
+  if (od.length) { const { f, d } = od[0], lc = F.lastContact(s, f.id, now); add('overdue', 1.4 + Math.min(1.1, d / 45), '💬', `${F.shortName(f)}: ${d > 60 ? 'long overdue' : `${days(d)} overdue`}`, lc ? `last in touch ${relLow(lc)}` : 'not in touch yet', 'Log a call', () => PU.touchSheet([f.id]), f); }
+  if (od.length > 1) add('overdue', 1.2, '🫂', `${plural(od.length - 1, 'other person')} overdue`, od.slice(1, 5).map(x => F.shortName(x.f)).join(', ') + (od.length > 5 ? '…' : ''), 'See them', () => ctx.go('people', 'circles'));
+  const bal = Object.entries(F.balances(s)).filter(([id, v]) => s.friends?.[id] && Math.abs(v) > 0.009).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
+  if (bal.length) { const [id, v] = bal[0], f = s.friends[id]; add('money', 1.3, '💸', v > 0 ? `${F.shortName(f)} owes you ${Math.round(v * 100) / 100} SAR` : `You owe ${F.shortName(f)} ${Math.round(-v * 100) / 100} SAR`, bal.length > 1 ? `and ${plural(bal.length - 1, 'other share')} open` : 'from a shared bill', 'Settle up', () => PU.settleSheet(f), f); }
+  for (const p of X.pollList(s).filter(p => p.status === 'open').slice(0, 2)) { const r = X.pollResult(p); add('polls', 1.1, '🗳', `Poll: ${p.title}`, r.best >= 0 ? `best so far: ${r.counts[r.best].length} of ${p.who.length} can make it` : r.answered.length ? `${r.answered.length} of ${p.who.length} answered` : 'no answers ticked yet', 'Pick a time', () => ctx.go('plans')); }
+  for (const x of L.lifeAnniversaries(s, now, 2)) add('memories', 1.0, '📸', `${F.shortName(x.friend)}: ${x.years} year${x.years === 1 ? '' : 's'} since ${L.lifeLabel(x.l).toLowerCase()}`, x.inDays === 0 ? 'today' : `in ${days(x.inDays)}`, 'Say something', () => PU.touchSheet([x.friend.id]), x.friend);
+  const mem = L.memories(s, now, 0)[0]; if (mem) add('memories', 0.7, '📸', `${mem.years} year${mem.years === 1 ? '' : 's'} ago today: ${mem.kind === 'outing' ? mem.rec.what || 'a meet-up' : L.lifeLabel(mem.rec)}`, mem.kind === 'outing' ? mem.rec.who.map(w => nameOf(w, mem.rec)).join(', ') : nameOf(mem.rec.who, mem.rec), 'Open', () => mem.kind === 'outing' ? outingSheet(mem.rec) : LU.lifeSheet(mem.rec.who, mem.rec));
+  const rv = Object.values(s.reviews || {}).filter(r => !r.read).sort((a, b) => b.week.start.localeCompare(a.week.start))[0]; if (rv) add('review', 1.6, '🍊', 'Your weekly review is in', rv.headline || `${rv.answers.length} suggestions from Claude`, 'Read', () => ctx.reviewSheet(rv.id));
+  const tn = X.treatNudge(s); if (tn?.due) add('treat', 0.9, '🍰', 'A treat for the team?', `${days(tn.since)} since the last one (usually every ${tn.usual})`, 'Plans', () => ctx.go('plans'));
+  items.sort((a, b) => b.sev - a.sev);
+  if (!items.length) return h('section', { class: 'card nd nd-empty' }, h('div', { class: 'nd-h' }, 'Needs you'), h('div', { class: 'small muted' }, 'Nothing. Your people are in touch, the bills are square. 🍊'));
+  const shown = showAllNeeds ? items : items.slice(0, 3);
+  return h('section', { class: 'card nd' }, h('div', { class: 'nd-h' }, 'Needs you', h('span', { class: 'nd-n' }, String(items.length))),
+    shown.map(x => h('div', { class: `nd-row sev${Math.floor(x.sev)}` }, x.face ? av(x.face, { size: 34 }) : h('span', { class: 'nd-ic', 'aria-hidden': 'true' }, x.ic), h('div', { class: 'grow' }, h('div', { class: 'nd-t' }, x.title), x.sub ? h('div', { class: 'nd-s' }, x.sub) : null), h('button', { class: 'btn sm', onClick: x.run }, x.label))),
+    items.length > 3 ? h('button', { class: 'nd-more', onClick: () => { showAllNeeds = !showAllNeeds; ctx.render(); } }, showAllNeeds ? 'Show less' : `${items.length - 3} more`) : null);
+}
+/** Every way to add something, behind one + button (Zest 1.2.0). */
+export function addSheet() {
+  const go = (fn) => () => { box.close(); setTimeout(fn, 0); };
+  const pick = (then) => go(() => { const fr = F.friendList(S()); if (!fr.length) return friendSheet(null); const b2 = ctx.sheet([h('h2', {}, 'Who is it about?'), h('div', { class: 'ci-row' }, fr.map(f => h('button', { class: 'ci-person', onClick: () => { b2.close(); then(f); } }, av(f, { size: 40 }), h('b', {}, F.shortName(f)))))]); });
+  const item = (ic, t, sub, run, key) => h('button', { class: 'ad-item', onClick: run }, h('span', { class: 'ad-ic', 'aria-hidden': 'true' }, ic), h('span', { class: 'grow' }, h('b', {}, t), h('small', {}, sub)), key ? h('kbd', {}, key) : null);
+  const box = ctx.sheet([h('h2', {}, 'Add'), h('div', { class: 'ad-grid' },
+    item('💬', 'Plan a meet-up', 'pick people and a time', go(() => inviteSheet([])), 'i'),
+    item('📞', 'Log a call or message', 'counts as being in touch', go(() => PU.touchSheet()), 'c'),
+    item('📝', 'Log an outing', 'who, where, how it was, the bill', go(() => outingSheet(null)), 'l'),
+    item('🙂', 'Add a person', 'friend, family or colleague', go(() => friendSheet(null)), 'a'),
+    item('✨', 'Life event', 'new job, a move, a baby, an exam…', pick((f) => LU.lifeSheet(f.id))),
+    item('👂', 'Something to ask', 'comes up before you see them', pick((f) => PU.profileSheet(f))),
+    item('🌳', 'Family or friend link', 'for your trees', go(() => LU.tieSheet({}))),
+    item('🗓', 'Share my free time', 'as text for a chat', go(() => PU.availabilitySheet())),
+    item('🔎', 'Find a day', 'for any mix of people', go(() => findSheet()), 'f'))]);
+}
 export function renderToday() {
   freshBusy();
-  const s = S(), now = new Date(), fr = F.friendList(s), up = HUB.upcoming(s, now), due = F.outingList(s).filter(o => F.outingDue(o, now)), cz = CZ.custom(s);
+  const s = S(), now = new Date(), fr = F.friendList(s), due = F.outingList(s).filter(o => F.outingDue(o, now)), cz = CZ.custom(s);
   const today = startOfDay(now), me = F.meState(s, today, busyOf(today)), mineLeft = F.clipToNow(me.windows, today, now);
   const myDay = me.status === 'work' ? `you work ${F.hhmm(me.start % 1440)}–${F.hhmm(me.end % 1440)}${me.type === 'N' || me.end > 1440 ? ' tonight' : ''}` : me.status === 'off' ? (me.afterNight ? 'off, after your night' : 'your day off') : me.status === 'leave' ? 'on leave' : R.has() ? 'no rota for today' : '';
   const out = [h('header', { class: 'td-head' }, h('div', { class: 'grow' }, h('h1', {}, 'Today'), h('p', { class: 'td-sub' }, `${DAY_NAMES[now.getDay()]} ${now.getDate()} ${MONTHS[now.getMonth()]}${myDay ? `, ${myDay}` : ''}`)),
     h('button', { class: 'td-me', 'aria-label': 'Your face and Customise', title: 'Your face (Settings › Customise)', onClick: () => ctx.editMe() }, PU.meFace(s, 54, mineLeft.length ? Math.min(1, mineLeft.reduce((t, w) => t + w[1] - w[0], 0) / Math.max(1, F.timing().late - F.timing().wake)) : 0)))];
   if (!fr.length && !Object.keys(s.contacts || {}).length) {
-    out.push(h('div', { class: 'card td-hero' }, h('div', { class: 'title' }, 'Your people, and when you can see them'),
+    out.push(h('div', { class: 'card hero nx lead' }, h('div', { class: 'nx-kicker' }, 'Start here'), h('div', { class: 'nx-title' }, 'Your people, and when you can see them'),
       h('p', { class: 'small muted' }, 'Add the people you keep up with. Colleagues linked to their rota row show their shifts by themselves (from Mandarin); your friends come over from Citrus the first time you sign in.'),
-      h('div', { class: 'row wrap' }, h('button', { class: 'btn primary grow', onClick: () => friendSheet(null) }, 'Add a friend'), h('button', { class: 'btn grow', onClick: () => friendSheet(null, { kind: 'family', every: 7 }) }, 'Add family'), contactsButton(), ctx.signedIn() ? null : h('button', { class: 'btn grow', onClick: () => ctx.go('more') }, 'Sign in with Google'))));
+      h('div', { class: 'row wrap nx-acts' }, h('button', { class: 'btn primary grow', onClick: () => friendSheet(null) }, 'Add a friend'), h('button', { class: 'btn grow', onClick: () => friendSheet(null, { kind: 'family', every: 7 }) }, 'Add family'), contactsButton(), ctx.signedIn() ? null : h('button', { class: 'btn grow', onClick: () => ctx.go('more') }, 'Sign in with Google'))));
     return out;
   }
-  // the hero: the faces you chose, each ring lit for the share of your day you are both free
-  const faces = F.todayFaces(s, today, { busy: busyOf(today), now, cfg: cz.today }), freeN = faces.filter(x => x.window).length;
-  const title = !mineLeft.length ? 'No free time left today' : cz.today.show === 'free' ? (freeN ? `Free with you today` : 'Nobody is free with you today') : freeN ? `${freeN} free with you today` : 'Your people today';
-  const sections = {
-    week: () => weekStrip(s, now),
-    due: () => due.length ? h('div', { class: 'card warn' }, h('div', { class: 'title' }, 'Did these happen?'), due.slice(0, 4).map(o => h('div', { class: 'row nudge' }, h('span', { class: 'ch-ic sm' }, '📅'), h('div', { class: 'grow' }, h('div', { class: 'name' }, o.what || 'Meet-up'), h('div', { class: 'tiny dim' }, `${relDay(fromKey(o.date))}${o.start != null ? ` ${F.hhmm(o.start)}` : ''}, ${o.who.map(w => nameOf(w, o)).join(', ') || 'solo'}`)),
-      h('button', { class: 'btn sm primary', onClick: (e) => { ctx.cheer(e.currentTarget); ctx.update(x => F.logOuting(x, { ...o, planned: false })); toast('Logged — last-seen dates updated', 'ok', { action: { label: 'Rate it', run: () => outingSheet(S().outings[o.id]) } }); } }, 'Yes'), h('button', { class: 'btn sm ghost', onClick: () => cancelOuting(o, 'Marked as not happened') }, 'No')))) : null,
-    coming: () => up.length ? h('div', { class: 'card' }, h('div', { class: 'row' }, h('div', { class: 'title grow' }, 'Coming up'), h('button', { class: 'btn sm ghost', onClick: () => ctx.go('outings') }, 'All')), up.slice(0, 4).map(o => h('div', { class: 'item clickable td-up', onClick: () => outingSheet(o) }, h('div', { class: 'td-date' }, h('b', {}, fromKey(o.date).getDate()), h('small', {}, DAY_SHORT[fromKey(o.date).getDay()])), h('div', { class: 'grow' }, h('div', { class: 'name' }, o.what || 'Meet-up', o.start != null ? h('span', { class: 'dim' }, ` ${F.hhmm(o.start)}`) : null), h('div', { class: 'meta' }, [o.who.map(w => nameOf(w, o)).join(', '), o.where, o.bring?.length ? `${o.bring.filter(b => !b.done).length} to bring` : '', o.rsvp ? L.rsvpLine(o) : ''].filter(Boolean).join(', ')))))) : null,
-    reminders: () => safe('Reminders', nudgeCard),
-    asks: () => safe('Ask about', LU.asksCard),
-    memories: () => safe('Memories', LU.memoriesCard),
-    polls: () => { const open = X.pollList(s).filter(p => p.status === 'open'); return open.length ? h('div', { class: 'card' }, h('div', { class: 'row' }, h('div', { class: 'title grow' }, 'Open polls'), h('button', { class: 'btn sm ghost', onClick: () => ctx.go('plans') }, 'Plans')), open.slice(0, 3).map(p => { const r = X.pollResult(p); return h('div', { class: 'row small', style: { padding: '4px 0' } }, h('b', { class: 'grow' }, p.title), h('span', { class: `chip ${r.everyone ? 'sel' : ''}` }, r.everyone ? 'everyone can' : `${r.answered.length}/${p.who.length} answered`)); })) : null; },
-    best: () => safe('Best times', () => bestCard(3, 10)),
-    actions: () => h('div', { class: 'td-acts' }, h('button', { class: 'btn', onClick: () => inviteSheet([]) }, '💬 Plan a meet-up'), h('button', { class: 'btn', onClick: () => PU.touchSheet() }, '📞 Log a call'), h('button', { class: 'btn', onClick: () => outingSheet(null) }, '📝 Log an outing'), h('button', { class: 'btn', onClick: () => PU.availabilitySheet() }, '🗓 Share my free time'), h('button', { class: 'btn', onClick: () => findSheet() }, '🔎 Find a day')),
-  };
-  const shown = cz.today.sections.order.filter(id => !cz.today.sections.hidden.includes(id));
-  out.push(h('section', { class: 'card td-hero' },
-    h('div', { class: 'row td-hero-top' }, h('div', { class: 'title grow' }, title), h('button', { class: 'btn sm ghost', 'aria-label': 'Choose who shows here', title: 'Choose who shows here', onClick: () => facesSheet() }, 'Edit')),
-    faces.length ? h('div', { class: 'td-faces' }, faces.map(x => h('button', { class: `td-face ${x.window ? '' : 'busy'}`, onClick: () => faceMenu(x, today), 'aria-label': `${x.f.name}${x.window ? `, free with you ${win(x.window)}` : ', not free today'}` },
-      av(x.f, { size: 62, frac: x.frac, dim: !x.window }), h('b', {}, F.shortName(x.f)), h('small', {}, x.window ? `from ${F.hhmm(x.window[0])}` : 'busy')))) : mineLeft.length ? h('div', { class: 'small muted' }, cz.today.show === 'pinned' ? 'Pin people with Edit (or from their profile) to see them here.' : 'None of them is free at the same time today.') : null,
-    shown.includes('week') ? sections.week() : null));
-  const deck = shown.filter(id => id !== 'week' && id !== 'actions').map(id => sections[id]()).filter(Boolean);
-  out.push(h('div', { class: 'deck' }, deck));
-  if (shown.includes('actions')) out.push(sections.actions());
+  const faces = F.todayFaces(s, today, { busy: busyOf(today), now, cfg: cz.today });
+  const hide = cz.today.sections.hidden;
+  out.push(h('div', { class: 'td-calm' }, safe('Next up', () => nextUp(s, now, today, faces, mineLeft, cz)), hide.includes('rings') ? null : safe('How it stands', () => glance(s, now)), safe('Needs you', () => needsYou(s, now, due, cz)),
+    hide.includes('week') ? null : safe('The week', () => h('section', { class: 'card td-week' }, h('div', { class: 'gl-h' }, h('span', {}, 'The week'), h('button', { class: 'gl-more', onClick: () => ctx.go('free') }, 'Who is free ›')), weekStrip(s, now)))));
   return out;
 }
 

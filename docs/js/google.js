@@ -707,3 +707,19 @@ export async function repairDrive(report) {
   ids = {}; persistIds(); verified.clear();   // folder ids may have changed
   return { moved, trashed };
 }
+
+// ════════════════════════════════════════ the weekly Claude loop (claude/claude-loop.md): a `claude` folder in Clementine's folder
+const claudeDir = async (root, create = true) => { const me = await meDir(root); return childFolder(me, 'claude', create); };
+/** clementine-packet-<weekStart>.json, updated in place; unchanged content is not uploaded again (fingerprint). */
+export async function writePacket(root, packet) {
+  const dir = await claudeDir(root);
+  return putJson(dir, `clementine-packet-${packet.week.start}.json`, packet, { omit: ['generatedAt'], healTwins: true });
+}
+/** Review files Claude wrote (clementine-review-<week>[-n].json), newest first; `skip`: ids already taken in. → [{id, name, data}] */
+export async function readReviews(root, skip = new Set()) {
+  const dir = await claudeDir(root, false); if (!dir) return [];
+  const files = (await list(dir, { extra: "name contains 'clementine-review-'" })).filter(f => /^clementine-review-\d{4}-\d\d-\d\d(-\d+)?\.json$/.test(f.name) && !skip.has(f.id) && (+f.size || 0) < 200000);
+  const out = [];
+  for (const f of files.sort((a, b) => b.name.localeCompare(a.name, 'en', { numeric: true })).slice(0, 6)) { let data = null; try { data = await readJsonFile(f); } catch {} out.push({ id: f.id, name: f.name, data }); }
+  return out;
+}

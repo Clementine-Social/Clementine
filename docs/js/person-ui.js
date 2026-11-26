@@ -6,6 +6,7 @@ import * as R from './roster.js';
 import * as SU from './social-ui.js';
 import * as AV from './avatar.js';
 import * as LU from './life-ui.js';
+import * as CZ from './custom.js';
 
 let ctx = null;
 export function initPerson(c) { ctx = c; }
@@ -105,9 +106,9 @@ export function settleSheet(f) {
 export function availabilitySheet() {
   let n = 14, min = 120;
   const fmtDay = (d) => `${DAY_SHORT[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}`;
-  const ta = h('textarea', { rows: 9, class: 'inp', 'aria-label': 'Your free time' }), wrap = h('div');
-  const paint = () => { ta.value = F.availabilityText(S(), { days: n, busyOf: SU.busyOf, fmtDay, minMin: min }) || 'No free time in that range.'; };
-  const box = ctx.sheet([h('h2', {}, 'Share my free time'), h('div', { class: 'small muted' }, 'Built from your shifts (and sleep after nights) and your calendar. Edit it before you send.'),
+  const ta = h('textarea', { rows: 9, class: 'inp', dir: 'auto', 'aria-label': 'Your free time' }), wrap = h('div');
+  const paint = () => { ta.value = F.availabilityText(S(), { days: n, busyOf: SU.busyOf, fmtDay, minMin: min, lang: CZ.custom(S()).social.lang }) || 'No free time in that range.'; ta.dir = 'auto'; };
+  const box = ctx.sheet([h('h2', {}, 'Share my free time'), h('div', { class: 'small muted' }, 'Built from your shifts (and sleep after nights) and your calendar. Edit it before you send.'), SU.langChips(() => paint()),
     h('div', { class: 'row wrap', style: { gap: '6px', margin: '10px 0' } }, h('div', { class: 'chips' }, [[7, '1 week'], [14, '2 weeks'], [28, '4 weeks']].map(([v, l]) => h('button', { class: `chip ${n === v ? 'sel' : ''}`, onClick: (e) => { n = v; e.currentTarget.parentElement.querySelectorAll('.chip').forEach(c => c.classList.toggle('sel', c === e.currentTarget)); paint(); } }, l))),
       h('div', { class: 'chips' }, [[120, '2h+'], [240, '4h+'], [480, 'whole days']].map(([v, l]) => h('button', { class: `chip ${min === v ? 'sel' : ''}`, onClick: (e) => { min = v; e.currentTarget.parentElement.querySelectorAll('.chip').forEach(c => c.classList.toggle('sel', c === e.currentTarget)); paint(); } }, l)))),
     ta, wrap,

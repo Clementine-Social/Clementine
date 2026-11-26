@@ -17,8 +17,8 @@
     "social",
     "lifestyle"
   ],
-  "background_color": "#12141f",
-  "theme_color": "#12141f",
+  "background_color": "#1e1428",
+  "theme_color": "#1e1428",
   "shortcuts": [
     {
       "name": "Who is free",
@@ -94,5 +94,14 @@
       "type": "image/png",
       "purpose": "maskable"
     }
-  ]
+  ],
+  "share_target": {
+    "action": "./index.html",
+    "method": "GET",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  }
 }

@@ -30,6 +30,7 @@ function defaults() {
     touches: {},              // id -> a call / message / visit {who[], kind, date, note, at}   keeping in touch without meeting
     life: {},                 // id -> a life event {who, kind, date, note, yearly, at}   new job, moved, baby, exam…
     asks: {},                 // id -> something to ask or follow up {who, text, due?, done?, at}   "ask how the exam went"
+    reviews: {},              // week start -> Claude's weekly review {week, headline, score, sections, focus, answers, …, read, done{q: accepted|dismissed}, at}
     ties: {},                 // id -> a family link {a, b, rel: parent (a is b's parent) | partner | sibling, at}; a/b: 'me', a friend id or 'p:<name>'
     deleted: {},              // tombstones 'friend:<id>' | 'contact:<key>' | 'outing:<id>' … -> time, so deletions survive merges
     stamps: {},               // edit times of values that have no `at` of their own: 'set:<k>'
@@ -44,7 +45,7 @@ function defaults() {
 // Map collections whose values are records (objects): collection -> tombstone prefix. The merge and the sanitizer both read this table,
 // so a collection added here is cleaned on load and merged record by record.
 export const RECORD_MAPS = {
-  friends: 'friend', contacts: 'contact', groups: 'group', outings: 'outing', polls: 'poll', wishlist: 'wish', treats: 'treat', touches: 'touch', life: 'life', asks: 'ask', ties: 'tie',
+  friends: 'friend', contacts: 'contact', groups: 'group', outings: 'outing', polls: 'poll', wishlist: 'wish', treats: 'treat', touches: 'touch', life: 'life', asks: 'ask', ties: 'tie', reviews: 'review',
 };
 // Fields the views use without checking (`.toLowerCase()`, `.filter()`): repaired to the right type rather than dropping the record.
 const FIELDS = {

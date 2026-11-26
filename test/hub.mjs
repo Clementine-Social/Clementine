@@ -129,5 +129,22 @@ check(!folderAt(['My Apps']) && ![...g.files.values()].some(f => f.name === 'cle
 await A.p.evaluate(() => window.__clementine.store.update(s => ({ ...s, contacts: { ...s.contacts, 'id:5': { key: 'id:5', phone: '0588000555', at: Date.now() } } }))); await sleep(300); await sync(A.p);
 check(g.readJsonAt(['Citrus', 'Life', 'People - Clementine'], 'state.json')?.contacts?.['id:5'], 'a device with cached ids writes into the moved folder');
 check(!C.p.errors.length, `no page errors after the move${C.p.errors.slice(0, 2).join(' | ')}`);
+
+// ── the weekly Claude loop on Drive: the packet goes out into a claude folder, a review comes back and is kept (synced)
+await sync(A.p);
+await A.p.evaluate(() => window.__clementine.claudeLoop({ force: true }));
+const claudeDir = [...g.files.values()].find(f => f.name === 'claude' && f.mimeType.includes('folder') && !f.trashed);
+const packet = claudeDir && [...g.files.values()].find(f => f.parents.includes(claudeDir.id) && /^clementine-packet-\d{4}-\d\d-\d\d\.json$/.test(f.name));
+check(packet && JSON.parse(packet.content.toString()).app === 'clementine', 'the weekly packet is written into Clementine’s claude folder');
+check(!/0555000111|private note/.test(packet?.content.toString() || ''), 'no phone numbers or notes in it');
+const wk = JSON.parse(packet.content.toString()).week.start;
+g.put(`clementine-review-${wk}.json`, claudeDir.id, { schema: 1, app: 'clementine', week: { start: wk }, writtenAt: '2026-11-20T06:00:00Z', headline: 'Test headline for the week', answers: [{ q: 'q1', text: 'Test answer', action: { kind: 'wipe' } }] });
+g.put(`clementine-review-${wk}-2.json`, claudeDir.id, '{"broken":');
+await A.p.evaluate(() => window.__clementine.claudeLoop({ force: true }));
+const rv = (await state(A.p)).reviews?.[wk];
+check(rv && rv.headline === 'Test headline for the week' && rv.dropped === 1 && !rv.read, 'the review comes back, checked (the unknown action dropped); a broken file is skipped');
+await A.p.click('nav.tabs button[data-view=today]'); await sleep(300);
+if (await A.p.locator('#view-today .nd-more').count()) { await A.p.click('#view-today .nd-more'); await sleep(250); }
+check(/weekly review is in/i.test(await A.p.locator('#view-today').innerText()), 'Today says the review is in');
 await browser.close(); server.close();
 if (bad()) { console.log(`${bad()} hub check(s) FAILED`); process.exit(1); }
