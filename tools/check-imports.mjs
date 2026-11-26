@@ -25,5 +25,9 @@ for (const f of files) {
     for (const n of used) if (!ex.has(n)) bad.push(`${f}: ${m[1]}.${n} is not exported by ${m[2]}`);
   }
 }
+// the stylesheet: braces must balance, or every rule after the slip is silently dropped (Zest 1.0.0 lost its signature styles that way)
+{ let css = fs.readFileSync(path.resolve(dir, '../css/app.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/url\("[^"]*"\)|url\('[^']*'\)/g, 'U').replace(/"[^"\n]*"/g, '""');
+  let d = 0, line = 1; for (const ch of css) { if (ch === '\n') line++; else if (ch === '{') d++; else if (ch === '}') { d--; if (d < 0) { bad.push(`app.css: an extra } near line ${line}`); d = 0; } } }
+  if (d) bad.push(`app.css: ${d} unclosed { (a rule or @media never ends)`); }
 if (bad.length) { console.log(bad.map(b => '  ✗ ' + b).join('\n')); console.log(`FAILED: ${bad.length}`); process.exit(1); }
 console.log(`  ✓ imports: ${files.length} modules, every name exists`);

@@ -94,4 +94,4 @@ const M = mergeStates(A, B);
 check(M.life.la && M.ties.kb, 'life events and ties merge per record');
 
 if (bad()) { console.log(`${bad()} check(s) FAILED`); process.exit(1); }
-console.log('all good');
+console.log('all good'); process.exit(0);   // the store's BroadcastChannel would keep Node running

@@ -3,6 +3,7 @@
 // Clementine owns people; who works when is read from Mandarin (hub/mandarin/shifts.json). Vanilla ES modules, no build step.
 import * as store from './store.js';
 import { mergeStates } from './store.js';
+import { join as joinParts } from './cloudparts.js';
 import * as G from './google.js';
 import * as F from './social.js';
 import * as R from './roster.js';
@@ -38,7 +39,9 @@ const S = () => store.get();
 
 // ---------------- boot ----------------
 async function boot() {
-  applyTheme(); watchSheets(); applyTiming();
+  applyTheme(); watchSheets();
+  await store.init().catch(e => console.warn('device store', e));   // IndexedDB's copy (other tabs, a big state) before the first screen
+  applyTiming();
   for (const b of document.querySelectorAll('nav.tabs button')) b.addEventListener('click', () => go(b.dataset.view));
   $('#btnRefresh').addEventListener('click', () => refreshAll(true));
   $('#btnMore').addEventListener('click', () => show('more'));
@@ -67,18 +70,22 @@ async function boot() {
   SU.initSocial(sub); PU.initPeople(sub); XU.initPlans(sub); PE.initPerson(sub); LU.initLife(sub);
   store.subscribe(() => { applyTiming(); render(); publishSoon(); });
   store.onRemoteSync(scheduleRemoteSave);
-  loadCachedEvents(); R.load(); loadHubCache();
+  try { if (localStorage.getItem(DIRTY_KEY)) rt.saveDirty = true; } catch {}
+  loadCachedEvents(); R.load(); loadHubCache(); G.loadSeen(Object.keys(S().friends || {}).length > 0 && !store.recovery);
+  const back = await G.takeRedirect();   // back from Google's sign-in page (installed app): keep the token, tidy the address
   handleIncoming();
   if (!rt.handled) show(location.hash.replace('#', '') || CZ.custom(S()).start);
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   const cid = S().settings.clientId;
   G.onAuthChange(() => { renderSync(); render(); });
+  G.onLateToken(() => { toast('Signed in', 'ok'); refreshAll(true, { full: true }); });   // Google answered after reporting its window closed
   G.renewOnTap(() => { render(); refreshAll(false); });   // the hourly token renews on your next tap (phones only allow Google's window inside a tap)
   if (cid && rt.online) {
     try { await G.init(cid); } catch (e) { console.warn(e); }
-    if (G.isSignedIn()) refreshAll(false);
-    else if (G.wasSignedIn()) { G.auth.needsSignIn = true; render(); }
+    if (G.isSignedIn() && !back?.ok) refreshAll(false);
+    else if (!G.isSignedIn() && G.wasSignedIn()) { G.auth.needsSignIn = true; render(); }
   }
+  if (back) { toast(back.ok ? 'Signed in' : back.message, back.ok ? 'ok' : 'err'); if (back.ok) refreshAll(true, { full: true }); }
   navigator.storage?.persist?.().then(ok => { rt.storagePersisted = ok; }).catch(() => {});
   navigator.storage?.estimate?.().then(e => { rt.storageEst = e; }).catch(() => {});
   setInterval(() => {
@@ -86,11 +93,11 @@ async function boot() {
     if (rt.view === 'today' && document.visibilityState === 'visible' && !busy) render();
   }, 60000);
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') { flushRemoteSave(); return; }
+    if (document.visibilityState === 'hidden') { store.flushDevice(); flushRemoteSave(); return; }
     if (G.isSignedIn() && Date.now() - (S().google.lastSync || 0) > 2 * 60000) refreshAll(false);
     render();
   });
-  window.addEventListener('pagehide', flushRemoteSave);
+  window.addEventListener('pagehide', () => { store.flushDevice(); flushRemoteSave(); });
   setInterval(() => { if (document.visibilityState === 'visible' && G.isSignedIn() && rt.online && Date.now() - (S().google.lastSync || 0) > 5 * 60000) refreshAll(false); }, 60000);
   renderSync();
 }
@@ -209,12 +216,16 @@ function renderSync() {
 // read it — otherwise Clementine pulls, merges and writes the merged copy. Drive answers "anything new?" through its changes
 // feed, so a sync where nothing moved is a single request; only what changed is read again.
 let saveTimer = null, saving = null;
+// "not on Drive yet" survives a reload or the app being killed: without it, edits made just before closing would wait for the
+// next edit to go up (the changes feed says nothing moved on Drive, so nothing would be saved).
+const DIRTY_KEY = 'clementine.dirty';
+function markDirty(on) { rt.saveDirty = on; try { on ? localStorage.setItem(DIRTY_KEY, '1') : localStorage.removeItem(DIRTY_KEY); } catch {} }
 function scheduleRemoteSave() {
   if (!G.wasSignedIn()) return;
-  rt.saveDirty = true;
+  markDirty(true);
   clearTimeout(saveTimer);
   if (!G.isSignedIn() || !rt.online) return;   // stays dirty: the next sync saves it
-  saveTimer = setTimeout(() => saveStateNow().catch(e => console.warn('remote save failed', e.message)), 2500);
+  saveTimer = setTimeout(() => withDriveLock(() => saveStateNow()).catch(e => { console.warn('remote save failed', e.message); retryLater([e.message]); }), 2500);
 }
 function flushRemoteSave() { if (rt.saveDirty && G.isSignedIn() && rt.online) { clearTimeout(saveTimer); saveStateNow().catch(() => {}); } }
 async function saveStateNow() {
@@ -229,26 +240,42 @@ async function saveStateNow() {
       await pullState(true);                                   // someone else saved first: take theirs in, then write the union
       try { await G.saveRemoteState(root, stripForRemote(S()), { force: true }); } catch (e2) { rt.saveDirty = true; throw e2; }
     }
-    rt.lastSave = Date.now();
+    rt.lastSave = Date.now(); if (!rt.saveDirty) markDirty(false);
   })().finally(() => { saving = null; });
   return saving;
 }
 // what goes to Drive: everything except what belongs to this device (sync bookkeeping, calendar outbox)
 function stripForRemote(s) { const { outbox, google, ...rest } = s; return rest; }
 const comparable = (s) => G.fingerprint(stripForRemote(s || {}), ['updatedAt']);
-/** Read state.json and merge it in. Writes back only if the merged copy holds something Drive doesn't. */
+/** Read what another device changed on Drive (only the files that moved) and merge it in, record by record. If that merge would
+ *  remove a lot of titles at once (another device deleted them), a copy is kept on Drive first and you are asked. */
 async function pullState(fromConflict = false) {
-  const remote = await G.loadRemoteState(S().settings.driveFolder);
-  if (!remote) { store.merged(); scheduleRemoteSave(); return false; }
-  if (typeof remote !== 'object' || (remote.app && remote.app !== 'clementine')) throw new Error('state.json on Drive is not Clementine’s — kept your copy (backups are in hub/clementine/backups)');
-  const force = fromConflict || store.needsMerge(); store.merged();
-  if ((!force && (remote.updatedAt || 0) === (S().updatedAt || 0)) || comparable(remote) === comparable(S())) return false;
-  const merged = mergeStates(S(), remote);
-  merged.updatedAt = Math.max(S().updatedAt || 0, remote.updatedAt || 0) + (comparable({ ...merged, updatedAt: 0 }) !== comparable({ ...remote, updatedAt: 0 }) ? 1 : 0);
+  const all = store.needsMerge();
+  const got = await G.loadRemoteState(S().settings.driveFolder, { all });
+  store.merged();
+  if (!got) { scheduleRemoteSave(); return false; }
+  if (got.core && got.core.app && got.core.app !== 'clementine') throw new Error('state.json on Drive is not Clementine’s — kept your copy (backups are in its backups folder)');
+  if (!got.changed.length) return false;
+  const before = S(), remote = joinParts(got.core || {}, got.parts);
+  const merged = mergeStates(before, remote);
+  merged.updatedAt = Math.max(before.updatedAt || 0, remote.updatedAt || 0) + 1;
+  const lost = []; let had = 0;
+  for (const k of ['friends', 'contacts', 'outings', 'touches', 'life', 'ties']) { const ids = Object.keys(before[k] || {}); had += ids.length; for (const id of ids) if (!merged[k]?.[id]) lost.push([k, id]); }
+  const mass = lost.length >= Math.max(25, Math.ceil(had * 0.2));
+  if (mass) backupBefore('mass-delete');
   store.replaceState(merged);
-  if (comparable(merged) !== comparable(remote)) { if (fromConflict) rt.saveDirty = true; else scheduleRemoteSave(); }
+  if (mass) massDeleteSheet(before, lost);
+  if (got.salvaged || comparable(merged) !== comparable(remote)) { if (fromConflict) rt.saveDirty = true; else scheduleRemoteSave(); }
   rt.lastPull = Date.now();
   return true;
+}
+/** Another device removed many titles at once: they are gone here too, but one tap brings them back everywhere. */
+function massDeleteSheet(before, lost) {
+  const names = lost.slice(0, 5).map(([k, id]) => { const r = before[k][id]; return r.name || r.what || r.where || r.note || r.text || k.replace(/s$/, ''); }).join(', ');
+  const { close } = sheet([h('h2', {}, `${lost.length} things were removed on another device`),
+    h('p', { class: 'small' }, `For example: ${names}${lost.length > 5 ? '…' : ''}.`),
+    h('p', { class: 'small muted' }, 'If that was you, keep it. If not (a mistake, or a device acting up), bring them back: they return on every device. A copy from just before is also kept on Drive in Clementine’s backups.'),
+    h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn primary grow', onClick: () => { close(); const now = S(), back = { ...now }; for (const [k, id] of lost) back[k] = { ...(back[k] || {}), [id]: before[k][id] }; store.replaceState(back, { bump: true, exact: now }); render(); toast(`${lost.length} brought back`, 'ok'); } }, 'Bring them back'), h('button', { class: 'btn ghost', onClick: () => close() }, 'Keep them removed'))]);
 }
 const WATCH_KEY = 'clementine.drive.watch';
 function loadWatch() { try { const w = JSON.parse(localStorage.getItem(WATCH_KEY) || 'null'); return w && w.root === S().settings.driveFolder ? w : null; } catch { return null; } }
@@ -261,7 +288,24 @@ async function syncCalendar(force) {
   await loadEvents(startOfDay(now), addDays(startOfDay(now), 43));
   rt.calendarAt = Date.now();
 }
-async function refreshAll(manual, { full = false } = {}) {
+// One Clementine window talks to Drive at a time (a Web Lock shared by every tab); the others get its changes through the device store.
+function withDriveLock(fn, { wait = true } = {}) {
+  if (!navigator.locks?.request) return fn(true);
+  return navigator.locks.request('clementine-drive', wait ? {} : { ifAvailable: true }, (lock) => fn(!!lock));
+}
+async function refreshAll(manual, opts = {}) {
+  return withDriveLock((got) => { if (!got) { if (manual) toast('Another Clementine window is syncing; this one shows its changes'); return; } return refreshAllInner(manual, opts); }, { wait: false });
+}
+// After a failed sync, try again soon and then less often (30 s, 2 min, 5 min, 15 min) instead of waiting for the next 5-minute tick.
+const RETRY = [30, 120, 300, 900];
+function retryLater(problems) {
+  clearTimeout(rt.retryTimer);
+  if (!problems.length) { rt.fails = 0; rt.nextRetry = 0; return; }
+  if (problems.every(p => /reconnect|sign in/i.test(p))) return;   // needs a tap, not a retry
+  const s = RETRY[Math.min(rt.fails || 0, RETRY.length - 1)]; rt.fails = (rt.fails || 0) + 1; rt.nextRetry = Date.now() + s * 1000;
+  rt.retryTimer = setTimeout(() => { if (rt.online && G.isSignedIn()) refreshAll(false); }, s * 1000);
+}
+async function refreshAllInner(manual, { full = false } = {}) {
   if (!rt.online && manual) { toast('Offline — Clementine syncs when you are back online'); return; }
   if (!G.isSignedIn()) { if (manual) toast(G.wasSignedIn() ? 'Google needs a tap to reconnect' : S().settings.clientId ? 'Sign in to Google in Settings' : 'Add your Google client ID in Settings'); render(); return; }
   if (!rt.online) { if (manual) toast('You are offline'); return; }
@@ -301,11 +345,11 @@ async function refreshAll(manual, { full = false } = {}) {
     if (!problems.length) G.backupDaily(root, stripForRemote(S()), keyOf(new Date())).catch(e => console.warn('backup', e.message));
     await step('publish', publish);
     store.update(s => ({ ...s, google: { ...s.google, lastSync: Date.now() } }), { remote: false, silent: true });
-    rt.lastProblems = problems; rt.lastSyncMs = Math.round(performance.now() - t0);
+    rt.lastProblems = problems; rt.lastSyncMs = Math.round(performance.now() - t0); retryLater(problems); if (!problems.length) rt.lastGood = Date.now();
     if (manual) toast(problems.length ? 'Synced with issues — see Settings › Diagnostics' : 'Synced', problems.length ? 'err' : 'ok');
     else if (problems.length) console.warn(problems);
   } catch (e) {
-    rt.lastProblems = [e.message];
+    rt.lastProblems = [e.message]; retryLater([e.message]);
     if (manual) toast(e.message, 'err');
   } finally { rt.syncing = false; renderSync(); render(); }
 }
@@ -316,12 +360,12 @@ function classifyChanges(changes, w) {
   for (const c of changes) {
     if (roots.has(c.id) && (c.removed || c.trashed || !(c.parents || []).length)) { G.forgetFolders(); return null; }   // one of our folders vanished: rebuild
     const par = c.parents || [];
-    if (par.includes(w.me) && c.name === 'state.json' && (c.props?.rev || '') !== G.seenStateRev()) plan.state = true;
+    if (par.includes(w.me) && (c.name === 'state.json' || /^part-\d\d\.json$/.test(c.name || '')) && (c.props?.rev || '') !== G.seenRev(c.name)) plan.state = true;
     if (w.mandarin && par.includes(w.mandarin) && c.name === 'shifts.json') plan.hub = true;
     if (par.includes(w.hub) && c.mimeType === 'application/vnd.google-apps.folder' && (c.name === 'mandarin' || c.name === 'citrus') && c.id !== w.mandarin && c.id !== w.citrus) return null;   // a folder Clementine reads appeared: full pass
     // a folder tagged for an app Clementine reads, other than the one it knows (Citrus tagged it, or it is new): look again by tag
     const tag = c.mimeType === 'application/vnd.google-apps.folder' && !c.trashed ? c.props?.citrusApp : '';
-    if ((tag === 'mandarin' && c.id !== w.mandarin) || (tag === 'citrus' && c.id !== w.citrus)) { G.forgetFolders(); return null; }
+    if ((tag === 'mandarin' && c.id !== w.mandarin) || (tag === 'citrus' && c.id !== w.citrus) || (tag === 'clementine' && c.id !== w.me)) { G.forgetFolders(); return null; }
   }
   return plan;
 }
@@ -598,6 +642,29 @@ function uiPicker() {
   return h('div', { class: 'ui-pick' }, h('div', { class: 'title' }, 'Interface on this device'), h('div', { class: 'ui-opts' }, opt('arcade', 'Arcade', '8-bit, the family look'), opt('clean', 'Clean', 'Calm, rounded, dark'), opt('paper', 'Paper', 'Light, for daylight')),
     h('div', { class: 'row', style: { marginTop: '10px' } }, h('span', { class: 'small grow' }, 'Text size'), h('div', { class: 'seg ui-size' }, [['small', 'S'], ['normal', 'M'], ['large', 'L']].map(([k, l]) => h('button', { class: u.size === k ? 'active' : '', 'aria-label': `Text size ${k}`, 'aria-pressed': String(u.size === k), onClick: () => setUi({ size: k }) }, l)))));
 }
+const ago = (t) => { if (!t) return 'never'; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(t).toLocaleDateString('en-GB'); };
+function cloudState() {
+  const s = S(), signed = G.isSignedIn(), waiting = rt.saveDirty, probs = rt.lastProblems || [];
+  if (!s.settings.clientId || (!signed && !G.wasSignedIn())) return { tone: 'off', head: 'Only on this device', sub: 'Sign in with Google to keep a copy on your Drive and use Clementine on other devices.' };
+  if (!signed) return { tone: 'warn', head: 'Google needs a tap', sub: 'Everything is safe on this device. Tap Reconnect and Clementine saves to Drive again.' };
+  if (!rt.online) return { tone: 'warn', head: waiting ? 'Saved on this device, waiting for a connection' : 'Offline', sub: 'Clementine saves to Drive by itself when you are back online.' };
+  if (rt.syncing) return { tone: 'busy', head: 'Saving to Drive…', sub: '' };
+  if (probs.length) return { tone: 'bad', head: 'Not saved to Drive yet', sub: `${probs[0].replace(/^\w+: /, '')}${rt.nextRetry ? ` Trying again ${Math.max(1, Math.round((rt.nextRetry - Date.now()) / 60000))} min from now.` : ''} Nothing is lost: it is all on this device.` };
+  if (waiting) return { tone: 'busy', head: 'A change is waiting to be saved', sub: 'It goes to Drive within a few seconds.' };
+  return { tone: 'ok', head: 'Everything is saved to Drive', sub: `Last saved ${ago(rt.lastSave || s.google.lastSync)}, checked ${ago(s.google.lastSync)}.` };
+}
+function cloudCard() {
+  const s = S(), c = cloudState(), dv = store.device, n = ['friends', 'contacts', 'outings', 'touches', 'polls', 'wishlist', 'life', 'asks', 'ties'].reduce((a, k) => a + Object.keys(s[k] || {}).length, 0);
+  const row = (ok, label, detail) => h('div', { class: `cl-row ${ok === true ? 'ok' : ok === false ? 'bad' : ''}` }, h('span', { class: 'cl-i', 'aria-hidden': 'true' }, ok === true ? '✓' : ok === false ? '!' : '·'), h('b', {}, label), h('span', { class: 'small muted' }, detail));
+  return h('div', { class: `card cloud t-${c.tone}` }, h('div', { class: 'title' }, 'Your data'),
+    h('div', { class: 'cl-head' }, h('span', { class: 'cl-dot' }), h('div', {}, h('div', { class: 'cl-h' }, c.head), c.sub ? h('div', { class: 'small muted' }, c.sub) : null)),
+    h('div', { class: 'cl-rows' },
+      row(store.persistence.ok, 'On this device', store.persistence.ok ? `${n.toLocaleString('en')} things · ${dv.idb ? 'safe copy kept twice' : 'browser storage'} · ${Math.max(1, Math.round((store.device.bytes || store.persistence.bytes || JSON.stringify(s).length * 2) / 1024)).toLocaleString('en')} KB` : store.persistence.lastError),
+      row(G.isSignedIn() ? !(rt.lastProblems || []).length : null, 'On your Drive', G.isSignedIn() ? `${G.ownTagged() ? 'Clementine’s folder found by its tag' : 'Clementine’s folder'} · one core with your people + 8 small files, only the changed ones are sent` : 'not connected'),
+      row(G.isSignedIn() ? true : null, 'Backups', G.isSignedIn() ? 'one a day on Drive (the last 14), and one before every big change' : 'download one below'),
+      row(true, 'Two devices at once', 'changes merge item by item; nothing is overwritten')),
+    h('div', { class: 'row wrap', style: { marginTop: '10px' } }, G.isSignedIn() ? h('button', { class: 'btn sm primary', onClick: () => refreshAll(true) }, '↻ Save & check now') : null, G.isSignedIn() ? h('button', { class: 'btn sm', onClick: backupsSheet }, '⟲ Backups') : null, h('button', { class: 'btn sm', onClick: downloadBackup }, '⬇ Download a copy')));
+}
 function diagnosticsCard() {
   const s = S(), n = (k) => Object.keys(s[k] || {}).length;
   const rows = [
@@ -621,7 +688,7 @@ function diagnosticsCard() {
 }
 function renderMore() {
   const s = S(), signed = G.isSignedIn();
-  const out = [h('h1', {}, 'Settings'), h('div', { class: 'card' }, uiPicker()), customiseCard()];
+  const out = [h('h1', {}, 'Settings'), cloudCard(), h('div', { class: 'card' }, uiPicker()), customiseCard()];
   const cid = h('input', { type: 'text', value: s.settings.clientId, placeholder: '1234567890-xxxx.apps.googleusercontent.com', spellcheck: false, 'aria-label': 'OAuth client ID' });
   out.push(h('div', { class: 'card' }, h('div', { class: 'title' }, 'Google'),
     h('div', { class: 'small muted' }, 'Drive keeps Clementine in step on all your devices and with your other apps (My Apps › hub › clementine), and brings who-works-when from Mandarin. Calendar takes your events out of your free time and holds your planned meet-ups.'),
@@ -670,5 +737,5 @@ function toggleRow(label, on, cb) {
   return h('div', { class: 'switch' }, h('span', { class: 'small' }, label), t);
 }
 
-window.__clementine = { refreshAll, publish, saveStateNow, pullState, store, G, R, rt, VERSION };   // for the console and the tests
+window.__clementine = { refreshAll, publish, saveStateNow, pullState, store, G, R, F, rt, VERSION };   // for the console and the tests
 boot();

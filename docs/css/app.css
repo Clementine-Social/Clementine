@@ -1157,3 +1157,12 @@ input[type=range] { width: 100%; accent-color: var(--orange); }
 .fx-txt { display: flex; flex-direction: column; min-width: 0; } .fx-txt b { font-size: 14px; } .fx-txt small { font-size: 11.5px; color: var(--muted); }
 .fx-knows { font-size: 11px; color: var(--dim); } .fx-knows i { font-style: normal; color: var(--green); margin-right: 6px; }
 .ci-empty { margin: 6px 0 0 42px; }
+
+/* ═════════════ 1.4 the family cloud model: the plain "Your data" card (after Sudachi 1.4) */
+/* the cloud card: one plain sentence, then where your data is */
+.cloud .cl-head { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 10px; } .cl-h { font-weight: 800; font-size: 17px; }
+.cl-dot { width: 14px; height: 14px; border-radius: 50%; margin-top: 4px; flex-shrink: 0; background: var(--dim); }
+.cloud.t-ok .cl-dot { background: var(--green); box-shadow: 0 0 10px var(--green); } .cloud.t-busy .cl-dot { background: var(--orange); animation: pulse 1s infinite; } .cloud.t-warn .cl-dot { background: var(--day); } .cloud.t-bad .cl-dot { background: var(--red); }
+.cl-rows { display: flex; flex-direction: column; gap: 6px; } .cl-row { display: grid; grid-template-columns: 20px auto 1fr; gap: 8px; align-items: baseline; } .cl-row b { font-size: 13.5px; white-space: nowrap; }
+.cl-i { font-weight: 800; text-align: center; } .cl-row.ok .cl-i { color: var(--green); } .cl-row.bad .cl-i { color: var(--red); }
+@media (max-width: 420px) { .cl-row { grid-template-columns: 20px 1fr; } .cl-row .small { grid-column: 2; } }

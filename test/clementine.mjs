@@ -195,4 +195,4 @@ check(bk.ok && bk.dropped.some(x => /unreadable friends/.test(x)) && bk.dropped.
 check(!checkBackup({ app: 'mandarin', rotas: {} }).ok, "another app's backup is refused");
 
 if (bad()) { console.log(`${bad()} check(s) FAILED`); process.exit(1); }
-console.log('all good');
+console.log('all good'); process.exit(0);   // the store's BroadcastChannel would keep Node running
