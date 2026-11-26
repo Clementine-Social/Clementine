@@ -1,6 +1,6 @@
-// Clementine — Social & People. Every contact card (friends, family, colleagues, nurses), who is free when, find a day,
+// Sudachi — Social & People. Every contact card (friends, family, colleagues, nurses), who is free when, find a day,
 // meet-ups and the last-seen log, time polls, the wishlist, team treats and birthdays. Split out of Citrus Maxima (16/11/2026):
-// Clementine owns people; who works when is read from Mandarin (hub/mandarin/shifts.json). Vanilla ES modules, no build step.
+// Sudachi owns people; who works when is read from Mandarin (hub/mandarin/shifts.json). Vanilla ES modules, no build step.
 import * as store from './store.js';
 import { mergeStates } from './store.js';
 import { join as joinParts } from './cloudparts.js';
@@ -24,7 +24,7 @@ import * as AV from './avatar.js';
 import { checkBackup, describeCounts } from './backup-check.js';
 import { h, toast, keyOf, fromKey, addDays, startOfDay, fmtDate, pad2, DAY_NAMES, MONTHS, uid } from './util.js';
 
-export const VERSION = '1.3.1';
+export const VERSION = '1.4.0';
 const CITRUS_URL = 'https://amaerys.github.io/citrus-maxima/';
 const MANDARIN_URL = 'https://mandarin-work.github.io/Mandarin/';
 
@@ -71,7 +71,7 @@ async function boot() {
     if (document.querySelector('.sheet-bg, .search')) return;   // tab shortcuts never switch the page behind a sheet
     const tabs = CZ.visibleTabs(S());
     if (/^[1-5]$/.test(e.key) && tabs[+e.key - 1]) { show(tabs[+e.key - 1]); e.preventDefault(); }
-    else if (e.key === 'r') { if (!rt.online) toast('Offline — Clementine syncs when you are back online'); else refreshAll(true); }
+    else if (e.key === 'r') { if (!rt.online) toast('Offline — Sudachi syncs when you are back online'); else refreshAll(true); }
     else if (e.key === ',') show('more');
     else if (e.key === 'f') { SU.findSheet(); e.preventDefault(); }
     else if (e.key === 'i') { SU.inviteSheet([]); e.preventDefault(); }
@@ -171,7 +171,7 @@ function authBanner() {
   return h('div', { class: 'banner' }, h('span', { class: 'grow' }, 'Google needs a tap to reconnect — nothing is lost, sync resumes after.'),
     h('button', { class: 'btn sm primary', onClick: async () => { try { await G.signIn({ renew: G.wasSignedIn() }); refreshAll(true); } catch (e) { try { await G.signIn(); refreshAll(true); } catch (e2) { toast(e2.message, 'err'); } } } }, 'Reconnect'));
 }
-/** "← Citrus" while you came from Citrus: one tap back, and Citrus toasts "Back from Clementine" and refreshes its hub. */
+/** "← Citrus" while you came from Citrus: one tap back, and Citrus toasts "Back from Sudachi" and refreshes its hub. */
 function backBar() {
   if (!rt.fromCitrus && !rt.fromMandarin) return null;
   const to = rt.fromCitrus ? ['Citrus', `${CITRUS_URL}?from=clementine`] : ['Mandarin', `${MANDARIN_URL}?from=clementine`];
@@ -201,7 +201,7 @@ function show(view, opts = {}) {
   for (const s of document.querySelectorAll('section.view')) s.classList.toggle('active', s.id === `view-${view}`);
   for (const b of document.querySelectorAll('nav.tabs button')) { b.classList.toggle('active', b.dataset.view === view); if (b.dataset.view === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
   // System Back steps back inside the app (Galen 7.1.0): any tab other than Today sits on its own history entry, so Back
-  // from People returns to Today instead of leaving Clementine; sheets add their own entry on top (watchSheets).
+  // from People returns to Today instead of leaving Sudachi; sheets add their own entry on top (watchSheets).
   const st = history.state;
   if (view !== 'today' && !st?.cTab) history.pushState({ cTab: 1 }, '', `#${view}`);
   else if (view === 'today' && st?.cTab && !opts.fromBack) { tabSelfBack = true; history.back(); }
@@ -222,7 +222,7 @@ function render() {
   let body;
   try { body = fn(); } catch (e) { console.error(e); body = crashCard(e); }   // one broken screen never blanks the app
   el.replaceChildren(...[backBar(), authBanner(), body].flat(Infinity).filter(Boolean));
-  if (!el.querySelector('h1')) el.prepend(h('h1', { class: 'sr-only' }, VIEW_NAMES[rt.view] || 'Clementine'));
+  if (!el.querySelector('h1')) el.prepend(h('h1', { class: 'sr-only' }, VIEW_NAMES[rt.view] || 'Sudachi'));
   if (focus) { const i = el.querySelector('.dir-search'); if (i) { i.focus({ preventScroll: true }); i.setSelectionRange(i.value.length, i.value.length); } }
   if (Math.abs(window.scrollY - y) > 2) window.scrollTo(0, y);
   try { BD.renderBoard(rt.view); } catch (e) { console.error('board', e); }
@@ -247,7 +247,7 @@ function renderSync() {
   txt.textContent = !rt.online ? 'offline' : rt.syncing ? 'syncing…' : signed ? (S().google.email || 'Google') : '';
 }
 // state.json is written at most every 2.5 s, only when its content changed, and only if no other device wrote it since we
-// read it — otherwise Clementine pulls, merges and writes the merged copy. Drive answers "anything new?" through its changes
+// read it — otherwise Sudachi pulls, merges and writes the merged copy. Drive answers "anything new?" through its changes
 // feed, so a sync where nothing moved is a single request; only what changed is read again.
 let saveTimer = null, saving = null;
 // "not on Drive yet" survives a reload or the app being killed: without it, edits made just before closing would wait for the
@@ -288,7 +288,7 @@ async function pullState(fromConflict = false) {
   const got = await G.loadRemoteState(S().settings.driveFolder, { all });
   store.merged();
   if (!got) { scheduleRemoteSave(); return false; }
-  if (got.core && got.core.app && got.core.app !== 'clementine') throw new Error('state.json on Drive is not Clementine’s — kept your copy (backups are in its backups folder)');
+  if (got.core && got.core.app && got.core.app !== 'clementine') throw new Error('state.json on Drive is not Sudachi’s — kept your copy (backups are in its backups folder)');
   if (!got.changed.length) return false;
   const before = S(), remote = joinParts(got.core || {}, got.parts);
   const merged = mergeStates(before, remote);
@@ -308,7 +308,7 @@ function massDeleteSheet(before, lost) {
   const names = lost.slice(0, 5).map(([k, id]) => { const r = before[k][id]; return r.name || r.what || r.where || r.note || r.text || k.replace(/s$/, ''); }).join(', ');
   const { close } = sheet([h('h2', {}, `${lost.length} things were removed on another device`),
     h('p', { class: 'small' }, `For example: ${names}${lost.length > 5 ? '…' : ''}.`),
-    h('p', { class: 'small muted' }, 'If that was you, keep it. If not (a mistake, or a device acting up), bring them back: they return on every device. A copy from just before is also kept on Drive in Clementine’s backups.'),
+    h('p', { class: 'small muted' }, 'If that was you, keep it. If not (a mistake, or a device acting up), bring them back: they return on every device. A copy from just before is also kept on Drive in Sudachi’s backups.'),
     h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn primary grow', onClick: () => { close(); const now = S(), back = { ...now }; for (const [k, id] of lost) back[k] = { ...(back[k] || {}), [id]: before[k][id] }; store.replaceState(back, { bump: true, exact: now }); render(); toast(`${lost.length} brought back`, 'ok'); } }, 'Bring them back'), h('button', { class: 'btn ghost', onClick: () => close() }, 'Keep them removed'))]);
 }
 const WATCH_KEY = 'clementine.drive.watch';
@@ -322,13 +322,13 @@ async function syncCalendar(force) {
   await loadEvents(startOfDay(now), addDays(startOfDay(now), 43));
   rt.calendarAt = Date.now();
 }
-// One Clementine window talks to Drive at a time (a Web Lock shared by every tab); the others get its changes through the device store.
+// One Sudachi window talks to Drive at a time (a Web Lock shared by every tab); the others get its changes through the device store.
 function withDriveLock(fn, { wait = true } = {}) {
   if (!navigator.locks?.request) return fn(true);
   return navigator.locks.request('clementine-drive', wait ? {} : { ifAvailable: true }, (lock) => fn(!!lock));
 }
 async function refreshAll(manual, opts = {}) {
-  return withDriveLock((got) => { if (!got) { if (manual) toast('Another Clementine window is syncing; this one shows its changes'); return; } return refreshAllInner(manual, opts); }, { wait: false });
+  return withDriveLock((got) => { if (!got) { if (manual) toast('Another Sudachi window is syncing; this one shows its changes'); return; } return refreshAllInner(manual, opts); }, { wait: false });
 }
 // After a failed sync, try again soon and then less often (30 s, 2 min, 5 min, 15 min) instead of waiting for the next 5-minute tick.
 const RETRY = [30, 120, 300, 900];
@@ -340,7 +340,7 @@ function retryLater(problems) {
   rt.retryTimer = setTimeout(() => { if (rt.online && G.isSignedIn()) refreshAll(false); }, s * 1000);
 }
 async function refreshAllInner(manual, { full = false } = {}) {
-  if (!rt.online && manual) { toast('Offline — Clementine syncs when you are back online'); return; }
+  if (!rt.online && manual) { toast('Offline — Sudachi syncs when you are back online'); return; }
   if (!G.isSignedIn()) { if (manual) toast(G.wasSignedIn() ? 'Google needs a tap to reconnect' : S().settings.clientId ? 'Sign in to Google in Settings' : 'Add your Google client ID in Settings'); render(); return; }
   if (!rt.online) { if (manual) toast('You are offline'); return; }
   if (rt.syncing) { if (manual) toast('Already syncing…'); return; }   // one sync at a time
@@ -397,15 +397,15 @@ function classifyChanges(changes, w) {
     const par = c.parents || [];
     if (par.includes(w.me) && (c.name === 'state.json' || /^part-\d\d\.json$/.test(c.name || '')) && (c.props?.rev || '') !== G.seenRev(c.name)) plan.state = true;
     if (w.mandarin && par.includes(w.mandarin) && c.name === 'shifts.json') plan.hub = true;
-    if (par.includes(w.hub) && c.mimeType === 'application/vnd.google-apps.folder' && (c.name === 'mandarin' || c.name === 'citrus') && c.id !== w.mandarin && c.id !== w.citrus) return null;   // a folder Clementine reads appeared: full pass
-    // a folder tagged for an app Clementine reads, other than the one it knows (Citrus tagged it, or it is new): look again by tag
+    if (par.includes(w.hub) && c.mimeType === 'application/vnd.google-apps.folder' && (c.name === 'mandarin' || c.name === 'citrus') && c.id !== w.mandarin && c.id !== w.citrus) return null;   // a folder Sudachi reads appeared: full pass
+    // a folder tagged for an app Sudachi reads, other than the one it knows (Citrus tagged it, or it is new): look again by tag
     const tag = c.mimeType === 'application/vnd.google-apps.folder' && !c.trashed ? c.props?.citrusApp : '';
     if ((tag === 'mandarin' && c.id !== w.mandarin) || (tag === 'citrus' && c.id !== w.citrus) || (tag === 'clementine' && c.id !== w.me)) { G.forgetFolders(); return null; }
   }
   return plan;
 }
 
-// ---------------- the hub: what Clementine reads from other apps, and what it publishes ----------------
+// ---------------- the hub: what Sudachi reads from other apps, and what it publishes ----------------
 const HUB_KEY = 'clementine.hub';
 function loadHubCache() { try { const j = JSON.parse(localStorage.getItem(HUB_KEY) || 'null'); if (j && typeof j === 'object') rt.hub = { ...rt.hub, ...j }; } catch {} }
 function saveHubCache() { try { localStorage.setItem(HUB_KEY, JSON.stringify(rt.hub)); } catch {} }
@@ -436,7 +436,7 @@ async function syncHub({ full = false } = {}) {
   if (sh?.data) { if (R.set(sh.data)) { rt.hub.shiftsAt = sh.modifiedTime || ''; rt.hub.shiftsError = ''; } else rt.hub.shiftsError = 'Mandarin’s shifts.json could not be read'; }
   else rt.hub.shiftsError = 'Mandarin has not published shifts.json yet';
   rt.hub.at = Date.now();
-  // Zest's buys tick your bring list (Zest publishes extra.shopping.bought; Clementine changes only its own plans)
+  // Zest's buys tick your bring list (Zest publishes extra.shopping.bought; Sudachi changes only its own plans)
   const zest = await G.readOtherFile(root, 'zest', 'status.json').catch(() => null);
   if (zest?.data?.extra?.shopping?.bought) { const before = S(), r = L.boughtFrom(before, zest.data.extra.shopping.bought); if (r.ticked.length) { store.replaceState(r.state, { bump: true, exact: before }); toast(`Bought in Zest: ${r.ticked.slice(0, 3).join(', ')} ticked off`, 'ok', { action: { label: 'Undo', run: () => { store.replaceState(before, { bump: true, exact: S() }); render(); } } }); } }
   if (!S().migrated) {
@@ -453,7 +453,7 @@ function offerMigration(citrus, source) {
   setTimeout(() => {
     const { close } = sheet([h('h2', {}, 'Bring your friends over from Citrus?'),
       h('p', { class: 'small' }, `Found in ${source}: ${MIG.describe(counts)}${counts.timing ? ', and your Social timing' : ''}.`),
-      h('p', { class: 'small muted' }, 'Clementine copies them and owns them from now on. Nothing is deleted in Citrus. Anything you already changed here is kept: for each item the newest edit wins. A copy of your Clementine data as it is now is kept on Drive first, and you can Undo.'),
+      h('p', { class: 'small muted' }, 'Sudachi copies them and owns them from now on. Nothing is deleted in Citrus. Anything you already changed here is kept: for each item the newest edit wins. A copy of your Sudachi data as it is now is kept on Drive first, and you can Undo.'),
       h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn primary grow', onClick: () => { close(); runMigration(citrus, source); } }, 'Bring them over'), h('button', { class: 'btn ghost', onClick: () => { close(); store.update(s => ({ ...s, migrated: { from: 'skipped', at: Date.now(), counts: {} } })); toast('Skipped. You can do it later in Settings › Data.'); } }, 'Not now'))]);
   }, 300);
 }
@@ -471,7 +471,7 @@ async function migrateNow() {
   try { const c = await G.readOtherFile(S().settings.driveFolder, 'citrus', 'state.json'); if (!c?.data) return toast('No Citrus data found on Drive'); migrationOffered = false; offerMigration(c.data, 'Citrus on Drive'); }
   catch (e) { toast(e.message, 'err'); }
 }
-// What Clementine publishes: status.json for Citrus, contacts.json for Mandarin and Citrus. At most every few seconds, only when it changed.
+// What Sudachi publishes: status.json for Citrus, contacts.json for Mandarin and Citrus. At most every few seconds, only when it changed.
 let pubTimer = null;
 function publishSoon() { clearTimeout(pubTimer); if (!G.isSignedIn() || !rt.online) return; pubTimer = setTimeout(() => publish().catch(e => console.warn('publish', e.message)), 4000); }
 async function publish() {
@@ -504,7 +504,7 @@ function loadCachedEvents() { try { const raw = JSON.parse(localStorage.getItem(
 async function addEvent({ title, date, start, minutes = 120, key = '' }) {
   if (!G.isSignedIn() && !G.wasSignedIn()) return { status: 'none', id: '' };
   const d = fromKey(date), s = new Date(+d + start * 60000), e = new Date(+s + minutes * 60000), cal = S().settings.outingCalendarId || 'primary';
-  const payload = { title, start: s, end: e, description: 'Planned in Clementine.', tag: 'outing', reminders: [60], ...(key ? { key } : {}) };
+  const payload = { title, start: s, end: e, description: 'Planned in Sudachi.', tag: 'outing', reminders: [60], ...(key ? { key } : {}) };
   if (!rt.online || !G.isSignedIn()) { queueOutbox({ type: 'create', calendarId: cal, payload, outing: key }); return { status: 'queued', id: '' }; }
   try { const ev = await G.createEvent(cal, payload); syncCalendar(true).catch(() => {}); return { status: 'cal', id: ev?.id ? `${cal}|${ev.id}` : '' }; }
   catch (err) { if (err.network || /expired|not signed/i.test(err.message)) { queueOutbox({ type: 'create', calendarId: cal, payload, outing: key }); return { status: 'queued', id: '' }; } throw err; }
@@ -617,7 +617,7 @@ async function backupsSheet() {
   let list = [];
   try { list = await G.listBackups(S().settings.driveFolder); } catch (e) { return toast(e.message, 'err'); }
   const { close } = sheet([h('h2', {}, 'Restore a daily backup'),
-    h('p', { class: 'small muted' }, 'Clementine keeps one snapshot of your friends, cards, outings and plans per day on Drive (hub/clementine/backups, newest 14). Restoring replaces this copy and syncs it to your other devices.'),
+    h('p', { class: 'small muted' }, 'Sudachi keeps one snapshot of your friends, cards, outings and plans per day on Drive (hub/clementine/backups, newest 14). Restoring replaces this copy and syncs it to your other devices.'),
     list.length ? h('div', { class: 'list' }, ...list.map(b => h('div', { class: 'item' }, h('div', { class: 'grow' }, h('div', { class: 'name' }, b.name.replace(/^state-|\.json$/g, '')), h('div', { class: 'meta' }, `${Math.max(1, Math.round(b.size / 1024))} KB`)),
       h('button', { class: 'btn sm', onClick: async () => { try { const j = await G.readBackup(b.id); close(); restoreSheet(j, { source: `Drive backup ${b.name}` }); } catch (e) { toast(e.message, 'err'); } } }, 'Restore')))) : h('div', { class: 'muted small' }, 'No backups yet — the first is made after today\'s sync.')]);
 }
@@ -636,7 +636,7 @@ function restoreSheet(json, { source = 'Backup file' } = {}) {
     h('div', { class: 'rs-cols' }, h('div', { class: 'card rs-in' }, h('div', { class: 'title' }, 'In the backup'), kv([['Saved', when(sm.savedAt)], ['Holds', describeCounts(sm.counts)]])), h('div', { class: 'card' }, h('div', { class: 'title' }, 'On this device now'), kv([['Saved', when(S().updatedAt)], ['Holds', describeCounts(cur?.counts)]]))),
     older ? h('div', { class: 'small late', style: { margin: '8px 0' } }, 'This backup is older than the data on this device.') : null,
     chk.dropped.length ? h('div', { class: 'card warn' }, h('div', { class: 'title' }, `Left out: ${chk.dropped.length} part${chk.dropped.length > 1 ? 's' : ''}`), h('div', { class: 'tiny' }, chk.dropped.slice(0, 8).join(' · '))) : null,
-    h('p', { class: 'small muted' }, 'Replace puts the backup in place of everything here, then on your other devices. Merge keeps both: for each item the newest edit wins. Either way Clementine keeps a copy of your data as it is now, so you can undo.'),
+    h('p', { class: 'small muted' }, 'Replace puts the backup in place of everything here, then on your other devices. Merge keeps both: for each item the newest edit wins. Either way Sudachi keeps a copy of your data as it is now, so you can undo.'),
     h('div', { class: 'row wrap' }, h('button', { class: 'btn danger grow', onClick: () => { close(); applyRestore(chk.state, { merge: false }); } }, 'Replace everything'), h('button', { class: 'btn primary grow', onClick: () => { close(); applyRestore(chk.state, { merge: true }); } }, 'Merge into mine'), h('button', { class: 'btn ghost', onClick: () => close() }, 'Cancel'))]);
 }
 function applyRestore(next, { merge = false } = {}) {
@@ -676,7 +676,7 @@ function customiseCard() {
       id === 'today' ? h('span', { class: 'tiny dim cz-fixed' }, 'always') : chip(!hidden, hidden ? 'Hidden' : 'Shown', () => set('tabs', { hidden: CZ.toggleIn(c.tabs.hidden, id) }))); };
   return h('div', { class: 'card cz' }, h('div', { class: 'title' }, 'Customise'), h('div', { class: 'tiny dim' }, 'Synced to all your devices.'),
     sec('Your day', 'when you are up, when you call it a night, the shortest meet-up',
-      h('div', { class: 'tiny dim' }, 'Who is free and every suggestion use these. After a night shift Clementine always lets you sleep about 8 hours first.'),
+      h('div', { class: 'tiny dim' }, 'Who is free and every suggestion use these. After a night shift Sudachi always lets you sleep about 8 hours first.'),
       h('div', { class: 'cz-row' }, h('span', { class: 'grow small' }, 'Up from'), hmIn(c.social.wake, 'Up from', (m) => set('social', { wake: m }))),
       h('div', { class: 'cz-row' }, h('span', { class: 'grow small' }, 'Out until'), hmIn(c.social.late, 'Out until', (m) => set('social', { late: m <= 6 * 60 ? m + 1440 : m }))),
       h('div', { class: 'cz-row' }, h('span', { class: 'grow small' }, 'Shortest meet-up worth suggesting'), h('select', { 'aria-label': 'Shortest meet-up', onChange: (e) => set('social', { minMeet: +e.target.value }) }, [[60, '1 hour'], [90, '1½ hours'], [120, '2 hours'], [180, '3 hours']].map(([v, l]) => h('option', { value: v, selected: c.social.minMeet === v }, l)))),
@@ -703,9 +703,9 @@ function uiPicker() {
 const ago = (t) => { if (!t) return 'never'; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(t).toLocaleDateString('en-GB'); };
 function cloudState() {
   const s = S(), signed = G.isSignedIn(), waiting = rt.saveDirty, probs = rt.lastProblems || [];
-  if (!s.settings.clientId || (!signed && !G.wasSignedIn())) return { tone: 'off', head: 'Only on this device', sub: 'Sign in with Google to keep a copy on your Drive and use Clementine on other devices.' };
-  if (!signed) return { tone: 'warn', head: 'Google needs a tap', sub: 'Everything is safe on this device. Tap Reconnect and Clementine saves to Drive again.' };
-  if (!rt.online) return { tone: 'warn', head: waiting ? 'Saved on this device, waiting for a connection' : 'Offline', sub: 'Clementine saves to Drive by itself when you are back online.' };
+  if (!s.settings.clientId || (!signed && !G.wasSignedIn())) return { tone: 'off', head: 'Only on this device', sub: 'Sign in with Google to keep a copy on your Drive and use Sudachi on other devices.' };
+  if (!signed) return { tone: 'warn', head: 'Google needs a tap', sub: 'Everything is safe on this device. Tap Reconnect and Sudachi saves to Drive again.' };
+  if (!rt.online) return { tone: 'warn', head: waiting ? 'Saved on this device, waiting for a connection' : 'Offline', sub: 'Sudachi saves to Drive by itself when you are back online.' };
   if (rt.syncing) return { tone: 'busy', head: 'Saving to Drive…', sub: '' };
   if (probs.length) return { tone: 'bad', head: 'Not saved to Drive yet', sub: `${probs[0].replace(/^\w+: /, '')}${rt.nextRetry ? ` Trying again ${Math.max(1, Math.round((rt.nextRetry - Date.now()) / 60000))} min from now.` : ''} Nothing is lost: it is all on this device.` };
   if (waiting) return { tone: 'busy', head: 'A change is waiting to be saved', sub: 'It goes to Drive within a few seconds.' };
@@ -718,7 +718,7 @@ function cloudCard() {
     h('div', { class: 'cl-head' }, h('span', { class: 'cl-dot' }), h('div', {}, h('div', { class: 'cl-h' }, c.head), c.sub ? h('div', { class: 'small muted' }, c.sub) : null)),
     h('div', { class: 'cl-rows' },
       row(store.persistence.ok, 'On this device', store.persistence.ok ? `${n.toLocaleString('en')} things · ${dv.idb ? 'safe copy kept twice' : 'browser storage'} · ${Math.max(1, Math.round((store.device.bytes || store.persistence.bytes || JSON.stringify(s).length * 2) / 1024)).toLocaleString('en')} KB` : store.persistence.lastError),
-      row(G.isSignedIn() ? !(rt.lastProblems || []).length : null, 'On your Drive', G.isSignedIn() ? `${G.ownTagged() ? 'Clementine’s folder found by its tag' : 'Clementine’s folder'} · one core with your people + 8 small files, only the changed ones are sent` : 'not connected'),
+      row(G.isSignedIn() ? !(rt.lastProblems || []).length : null, 'On your Drive', G.isSignedIn() ? `${G.ownTagged() ? 'Sudachi’s folder found by its tag' : 'Sudachi’s folder'} · one core with your people + 8 small files, only the changed ones are sent` : 'not connected'),
       row(G.isSignedIn() ? true : null, 'Backups', G.isSignedIn() ? 'one a day on Drive (the last 14), and one before every big change' : 'download one below'),
       row(true, 'Two devices at once', 'changes merge item by item; nothing is overwritten')),
     h('div', { class: 'row wrap', style: { marginTop: '10px' } }, G.isSignedIn() ? h('button', { class: 'btn sm primary', onClick: () => refreshAll(true) }, '↻ Save & check now') : null, G.isSignedIn() ? h('button', { class: 'btn sm', onClick: backupsSheet }, '⟲ Backups') : null, h('button', { class: 'btn sm', onClick: downloadBackup }, '⬇ Download a copy')));
@@ -750,7 +750,7 @@ function renderMore() {
   out.push(LP.loopCard({ sendNow: async () => { if (!G.isSignedIn()) return toast('Sign in to Google first', 'err'); try { await claudeLoop({ force: true }); toast('Packet sent; reviews checked', 'ok'); render(); } catch (e) { toast(e.message, 'err'); } }, last: loopMem().sentLabel || '' }));
   const cid = h('input', { type: 'text', value: s.settings.clientId, placeholder: '1234567890-xxxx.apps.googleusercontent.com', spellcheck: false, 'aria-label': 'OAuth client ID' });
   out.push(h('div', { class: 'card' }, h('div', { class: 'title' }, 'Google'),
-    h('div', { class: 'small muted' }, 'Drive keeps Clementine in step on all your devices and with your other apps (My Apps › hub › clementine), and brings who-works-when from Mandarin. Calendar takes your events out of your free time and holds your planned meet-ups.'),
+    h('div', { class: 'small muted' }, 'Drive keeps Sudachi in step on all your devices and with your other apps (My Apps › hub › clementine), and brings who-works-when from Mandarin. Calendar takes your events out of your free time and holds your planned meet-ups.'),
     h('div', { class: 'row wrap', style: { marginTop: '8px' } },
       signed ? h('button', { class: 'btn', onClick: () => { G.signOut(); saveWatch(null); render(); } }, 'Sign out') : h('button', { class: 'btn primary', onClick: async () => { try { if (cid.value.trim() !== s.settings.clientId) { store.update(x => ({ ...x, settings: { ...x.settings, clientId: cid.value.trim() } }), { remote: false }); } await G.init(cid.value.trim() || s.settings.clientId); await G.signIn({ renew: G.wasSignedIn() }).catch(() => G.signIn()); toast('Signed in', 'ok'); refreshAll(true, { full: true }); } catch (e) { toast(e.message, 'err'); } } }, G.wasSignedIn() ? 'Reconnect Google' : 'Sign in with Google'),
       signed ? h('button', { class: 'btn', onClick: () => refreshAll(true) }, '↻ Sync now') : null),
@@ -758,7 +758,7 @@ function renderMore() {
     h('details', { class: 'adv' }, h('summary', { class: 'small' }, 'Advanced'), h('div', { class: 'field' }, h('label', {}, 'OAuth client ID (the one Google Cloud client all your apps share)'), cid, h('div', { class: 'tiny dim' }, 'Only the client ID, never the secret. This site must be in the client’s "Authorised JavaScript origins".')),
       h('button', { class: 'btn sm', onClick: async () => { store.update(x => ({ ...x, settings: { ...x.settings, clientId: cid.value.trim() } }), { remote: false }); try { await G.init(cid.value.trim()); toast('Saved', 'ok'); } catch (e) { toast(e.message, 'err'); } } }, 'Save ID'),
       h('div', { class: 'field', style: { marginTop: '10px' } }, h('label', {}, 'Country code for local numbers'), h('input', { value: s.settings.cc || '966', inputmode: 'numeric', 'aria-label': 'Country code', onChange: (e) => { const v = e.target.value.replace(/\D/g, '').slice(0, 4) || '966'; store.update(x => ({ ...x, settings: { ...x.settings, cc: v } })); } }), h('div', { class: 'tiny dim' }, '05… numbers become +966 5… for Call and WhatsApp.')),
-      h('div', { class: 'field', style: { marginTop: '10px' } }, h('label', {}, 'Drive folder'), h('input', { value: s.settings.driveFolder, 'aria-label': 'Drive folder', onChange: (e) => { const v = e.target.value.trim() || 'My Apps'; if (/[\/\\]/.test(v) || v.length > 60) { e.target.value = s.settings.driveFolder; return toast('One folder name only (no “/”)', 'err'); } if (v !== 'My Apps' && !confirm(`Your apps share one folder, “My Apps”. Use “${v}” for Clementine anyway? Mandarin's roster and Citrus will not be found there.`)) { e.target.value = s.settings.driveFolder; return; } store.update(x => ({ ...x, settings: { ...x.settings, driveFolder: v } })); } }), h('div', { class: 'tiny dim' }, 'Keep “My Apps”: every app reads the hub there. Clementine keeps its files in My Apps/hub/clementine/.')))));
+      h('div', { class: 'field', style: { marginTop: '10px' } }, h('label', {}, 'Drive folder'), h('input', { value: s.settings.driveFolder, 'aria-label': 'Drive folder', onChange: (e) => { const v = e.target.value.trim() || 'My Apps'; if (/[\/\\]/.test(v) || v.length > 60) { e.target.value = s.settings.driveFolder; return toast('One folder name only (no “/”)', 'err'); } if (v !== 'My Apps' && !confirm(`Your apps share one folder, “My Apps”. Use “${v}” for Sudachi anyway? Mandarin's roster and Citrus will not be found there.`)) { e.target.value = s.settings.driveFolder; return; } store.update(x => ({ ...x, settings: { ...x.settings, driveFolder: v } })); } }), h('div', { class: 'tiny dim' }, 'Keep “My Apps”: every app reads the hub there. Sudachi keeps its files in My Apps/hub/clementine/.')))));
   if (signed) {
     const cals = rt.calendars, writable = cals.filter(c => /owner|writer/.test(c.accessRole || 'owner'));
     out.push(h('div', { class: 'card' }, h('div', { class: 'title' }, 'Calendars'),
@@ -768,26 +768,26 @@ function renderMore() {
       h('div', { class: 'row wrap', style: { marginTop: '10px' } }, h('button', { class: 'btn sm', onClick: backupsSheet }, '⟲ Daily backups'), h('button', { class: 'btn sm', onClick: repairSheet }, '🩺 Check Drive'))));
   }
   out.push(h('div', { class: 'card' }, h('div', { class: 'title' }, 'Your apps'),
-    h('div', { class: 'small muted' }, 'Clementine owns every contact card and everything social. It writes hub/clementine/status.json (what Citrus shows: birthdays, meet-ups, who is free) and contacts.json (phone, WhatsApp, Snapchat, Instagram by rota key, never notes). It reads Mandarin’s shifts.json for who works when, and never writes into another app’s files.'),
+    h('div', { class: 'small muted' }, 'Sudachi owns every contact card and everything social. It writes hub/clementine/status.json (what Citrus shows: birthdays, meet-ups, who is free) and contacts.json (phone, WhatsApp, Snapchat, Instagram by rota key, never notes). It reads Mandarin’s shifts.json for who works when, and never writes into another app’s files.'),
     R.has() ? null : h('div', { class: 'small', style: { marginTop: '6px' } }, rt.hub.shiftsError ? `Roster: ${rt.hub.shiftsError}.` : 'Roster: sign in to read it from Mandarin.'),
     h('div', { class: 'row wrap', style: { marginTop: '8px' } }, h('a', { class: 'btn sm', href: `${CITRUS_URL}?from=clementine`, target: '_blank', rel: 'noopener' }, '🍊 Open Citrus'), h('a', { class: 'btn sm', href: `${MANDARIN_URL}?from=clementine`, target: '_blank', rel: 'noopener' }, '🍊 Open Mandarin'), signed ? h('button', { class: 'btn sm', onClick: () => publish().then(() => toast('Published', 'ok')).catch(e => toast(e.message, 'err')) }, 'Publish now') : null)));
   out.push(diagnosticsCard());
   out.push(h('div', { class: 'card' }, h('div', { class: 'title' }, 'Backup and data'),
     h('div', { class: 'row wrap' },
       h('button', { class: 'btn', onClick: downloadBackup }, '⬇ Backup'),
-      (() => { const inp = h('input', { type: 'file', accept: '.json,application/json', style: { display: 'none' }, onChange: async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; let j; try { j = JSON.parse(await f.text()); } catch { return toast(`${f.name} is not a backup file (it isn’t JSON)`, 'err'); } if (MIG.looksLikeCitrus(j)) { migrationOffered = false; offerMigration(j, f.name); return; } restoreSheet(j, { source: f.name }); } }); return h('span', {}, inp, h('button', { class: 'btn', title: 'A Clementine backup, or a Citrus backup to bring your friends over', onClick: () => inp.click() }, '⬆ Restore or import')); })(),
+      (() => { const inp = h('input', { type: 'file', accept: '.json,application/json', style: { display: 'none' }, onChange: async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; let j; try { j = JSON.parse(await f.text()); } catch { return toast(`${f.name} is not a backup file (it isn’t JSON)`, 'err'); } if (MIG.looksLikeCitrus(j)) { migrationOffered = false; offerMigration(j, f.name); return; } restoreSheet(j, { source: f.name }); } }); return h('span', {}, inp, h('button', { class: 'btn', title: 'A Sudachi backup, or a Citrus backup to bring your friends over', onClick: () => inp.click() }, '⬆ Restore or import')); })(),
       preRestore() ? h('button', { class: 'btn', onClick: undoRestore }, '↶ Undo restore') : null,
       signed ? h('button', { class: 'btn', onClick: migrateNow }, '🍊 Bring friends over from Citrus') : null,
       h('button', { class: 'btn danger', onClick: eraseSheet }, 'Erase this device…')),
-    h('div', { class: 'tiny dim', style: { marginTop: '10px' } }, `Clementine ${VERSION} · Social & People · your data lives in this browser and your own Google Drive.`)));
+    h('div', { class: 'tiny dim', style: { marginTop: '10px' } }, `Sudachi ${VERSION} · Social & People · your data lives in this browser and your own Google Drive.`)));
   return out;
 }
 function downloadBackup() { const blob = new Blob([store.exportJSON()], { type: 'application/json' }); const a = h('a', { href: URL.createObjectURL(blob), download: `clementine-backup-${keyOf(new Date())}.json` }); document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
 const ownKeys = () => { const out = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('clementine.')) out.push(k); } } catch {} return out; };
 function eraseSheet() {
   const signed = G.isSignedIn() || G.wasSignedIn();
-  const { close } = sheet([h('h2', {}, 'Erase Clementine on this device?'),
-    h('p', { class: 'small' }, `This removes Clementine's data from this browser only: friends, cards, outings, plans, settings and the interface choice (${ownKeys().length} saved items).`),
+  const { close } = sheet([h('h2', {}, 'Erase Sudachi on this device?'),
+    h('p', { class: 'small' }, `This removes Sudachi's data from this browser only: friends, cards, outings, plans, settings and the interface choice (${ownKeys().length} saved items).`),
     h('p', { class: 'small muted' }, signed ? 'Your Google Drive copy is not touched. If you sign in again here, the next sync brings everything back from Drive.' : 'You are not using Google sync, so nothing else holds a copy: download a backup first if you may want it back.'),
     h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn', onClick: downloadBackup }, '⬇ Backup first'), h('button', { class: 'btn danger grow', onClick: () => { for (const k of ownKeys()) try { localStorage.removeItem(k); } catch {} close(); location.reload(); } }, 'Erase this device'), h('button', { class: 'btn ghost', onClick: () => close() }, 'Cancel'))]);
 }

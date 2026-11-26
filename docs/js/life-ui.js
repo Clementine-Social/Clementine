@@ -20,7 +20,7 @@ const chipsOne = (opts, cur, onPick) => { const box = h('div', { class: 'chips' 
 // ════════════════════════════════════════ circles of closeness
 /** Put someone in a circle (or take them out). */
 export function circleSheet(f, after = () => {}) {
-  const box = ctx.sheet([h('h2', {}, `${F.shortName(f)}’s circle`), h('div', { class: 'small muted' }, 'Circles set how often Clementine nudges you to get in touch. Picking one here sets their reminder to the circle’s; you can still set your own gap on their card.'),
+  const box = ctx.sheet([h('h2', {}, `${F.shortName(f)}’s circle`), h('div', { class: 'small muted' }, 'Circles set how often Sudachi nudges you to get in touch. Picking one here sets their reminder to the circle’s; you can still set your own gap on their card.'),
     h('div', { class: 'ci-pick' }, [...L.CIRCLES, ['', 'No circle', '⚪', 0, 'Only their own reminder, if any']].map(([id, label, icon, days, hint]) => h('button', { class: `ci-opt ${(f.circle || '') === id ? 'sel' : ''}`, onClick: () => { ctx.update(x => F.updateFriend(x, f.id, id ? { circle: id, every: 0 } : { circle: '' })); box.close(); toast(id ? `${F.shortName(f)}: ${label}` : 'Circle cleared', 'ok'); after(); } },
       h('span', { class: 'ci-ic' }, icon), h('span', { class: 'grow' }, h('b', {}, label), h('small', {}, `${hint}${days ? `. Nudge after ${days} days` : ''}`)))))]);
 }
@@ -56,7 +56,7 @@ function nodePicker(cur, onPick, { allowNew = true, label = 'Who' } = {}) {
 export function tieSheet(preset = {}, after = () => ctx.render()) {
   const fam = preset.kind !== 'friends';
   let a = preset.a === '+' ? '' : preset.a || 'me', b = preset.b === '+' ? '' : preset.b || (fam ? 'me' : F.friendList(S()).find(f => f.id !== a)?.id || 'me'), rel = preset.rel || (fam ? 'parent' : 'introduced');
-  const box = ctx.sheet([h('h2', {}, fam ? 'Add a family link' : 'Add to your friend tree'), h('div', { class: 'small muted' }, fam ? 'Links build the tree. Clementine works out the rest: a parent’s sibling is an aunt or uncle, their child a cousin. People who are not your friends here can be added by name only.' : 'Who introduced you to whom, and who already knows each other. “You introduced Sam” puts Sam under you; “Sam introduced Lina” puts Lina under Sam.'),
+  const box = ctx.sheet([h('h2', {}, fam ? 'Add a family link' : 'Add to your friend tree'), h('div', { class: 'small muted' }, fam ? 'Links build the tree. Sudachi works out the rest: a parent’s sibling is an aunt or uncle, their child a cousin. People who are not your friends here can be added by name only.' : 'Who introduced you to whom, and who already knows each other. “You introduced Sam” puts Sam under you; “Sam introduced Lina” puts Lina under Sam.'),
     h('div', { class: 'ft-form' }, nodePicker(preset.a || 'me', v => { a = v; }, { label: 'First person', allowNew: fam }), chipsOne(fam ? L.TIE_RELS : L.FRIEND_RELS, rel, v => { rel = v; }), nodePicker(b, v => { b = v; }, { label: 'Second person', allowNew: fam })),
     h('div', { class: 'row wrap' }, h('button', { class: 'btn primary grow', onClick: () => { if (!a || !b || a === '+' || b === '+') return toast('Pick both people (type a name for someone new)', 'err'); if (a === b) return toast('Pick two different people', 'err'); const before = Object.keys(S().ties || {}).length; ctx.update(x => L.addTie(x, { a, b, rel })); if (Object.keys(S().ties || {}).length === before) return toast('That link is already there', 'err'); box.close(); const r = fam && L.relation(S(), 'me', a === 'me' ? b : a); toast(r && a !== 'me' && b !== 'me' ? `${L.nodeName(S(), a === 'me' ? b : a)} is ${r.label}` : 'Linked', 'ok'); after(); } }, 'Add link'))]);
 }
@@ -136,7 +136,7 @@ export function profileParts(f, refresh, close = () => {}) {
         asks.map(a => h('div', { class: 'pf-row' }, h('button', { class: 'pf-tick', 'aria-label': `Done: ${a.text}`, onClick: (e) => { ctx.cheer(e.currentTarget); ctx.update(x => L.doneAsk(x, a.id, true)); toast('Asked', 'ok', { action: { label: 'Undo', run: () => ctx.update(x => L.doneAsk(x, a.id, false)) } }); refresh(); } }, '○'), h('span', { class: 'grow' }, a.text), a.due ? h('span', { class: 'tiny dim' }, relDay(fromKey(a.due))) : null, h('button', { class: 'btn sm ghost', 'aria-label': `Remove ${a.text}`, onClick: () => { ctx.update(x => L.deleteAsk(x, a.id)); refresh(); } }, '✕'))),
         h('div', { class: 'row pf-add' }, askIn, h('button', { class: 'btn sm', onClick: addAsk }, 'Add'))),
       h('section', { class: 'pf-sec' }, h('div', { class: 'row' }, h('h3', { class: 'grow' }, 'Life events'), h('button', { class: 'btn sm ghost', onClick: away(back => lifeSheet(f.id, null, back)) }, '＋ Add')),
-        life.length ? h('ol', { class: 'pf-tl lf' }, life.map(l => h('li', { class: 'life clickable', onClick: away(back => lifeSheet(f.id, l, back)) }, h('span', { class: 'pf-d' }, day(l.date)), h('span', { class: 'grow' }, `${L.lifeIcon(l.kind)} ${L.lifeLabel(l)}`)))) : h('div', { class: 'small muted' }, 'New job, a move, a baby, an exam… note it and Clementine reminds you to ask how it went.')),
+        life.length ? h('ol', { class: 'pf-tl lf' }, life.map(l => h('li', { class: 'life clickable', onClick: away(back => lifeSheet(f.id, l, back)) }, h('span', { class: 'pf-d' }, day(l.date)), h('span', { class: 'grow' }, `${L.lifeIcon(l.kind)} ${L.lifeLabel(l)}`)))) : h('div', { class: 'small muted' }, 'New job, a move, a baby, an exam… note it and Sudachi reminds you to ask how it went.')),
       h('section', { class: 'pf-sec' }, h('div', { class: 'row' }, h('h3', { class: 'grow' }, 'Family and friends'), h('button', { class: 'btn sm ghost', onClick: away(back => tieSheet({ a: f.id }, back)) }, '＋ Family'), h('button', { class: 'btn sm ghost', onClick: away(back => tieSheet({ kind: 'friends', a: 'me', b: f.id }, back)) }, '＋ Friend link')),
         r ? h('div', { class: 'small' }, `${F.shortName(f)} is ${r.label}.`) : null,
         ties.length ? ties.map(t => h('div', { class: 'pf-row small' }, h('span', { class: 'grow' }, `${L.nodeName(s, t.a)} ${L.relWords(t.rel)} ${L.nodeName(s, t.b)}`), h('button', { class: 'btn sm ghost', 'aria-label': 'Remove link', onClick: () => { ctx.update(x => L.deleteTie(x, t.id)); refresh(); } }, '✕'))) : h('div', { class: 'small muted' }, 'Link their family, or say who introduced you, to see them in your trees.')),
@@ -197,17 +197,17 @@ export function rsvpSheet(o, after = () => {}) {
   const food = L.foodNotes(s, o);
   ctx.sheet([h('h2', {}, `Who’s coming: ${o.what || 'meet-up'}`), line, h('div', { style: { margin: '10px 0' } }, rows),
     food.length ? h('div', { class: 'card warn' }, h('div', { class: 'title' }, '🍽 Food notes'), food.map(x => h('div', { class: 'small' }, `${F.shortName(x.f)}: ${x.food}`))) : null,
-    h('div', { class: 'tiny dim' }, 'Mark what people told you in the group chat. Clementine never messages anyone for you.')]);
+    h('div', { class: 'tiny dim' }, 'Mark what people told you in the group chat. Sudachi never messages anyone for you.')]);
   after();
 }
 
-// ════════════════════════════════════════ shared to Clementine
+// ════════════════════════════════════════ shared to Sudachi
 /** A link, a place or a message shared from another app: propose what to do with it. Nothing is saved until you pick. */
 export function sharedSheet(input) {
   const x = L.parseShared(input), s = S();
   const go = (fn) => () => { box.close(); setTimeout(fn, 0); };
   const item = (ic, t, sub, run) => h('button', { class: 'ad-item', onClick: run }, h('span', { class: 'ad-ic', 'aria-hidden': 'true' }, ic), h('span', { class: 'grow' }, h('b', {}, t), h('small', {}, sub)));
-  const box = ctx.sheet([h('h2', {}, 'Shared to Clementine'),
+  const box = ctx.sheet([h('h2', {}, 'Shared to Sudachi'),
     h('div', { class: 'card', style: { margin: '8px 0' } }, x.place ? h('div', {}, h('b', {}, `📍 ${x.place}`)) : null, x.text ? h('div', { class: 'small', dir: 'auto' }, x.text.slice(0, 280)) : null, x.url ? h('div', { class: 'tiny dim', style: { overflowWrap: 'anywhere' } }, x.url) : null),
     h('div', { class: 'ad-grid' },
       x.place || x.url ? item('📝', 'Log an outing here', x.place || 'with the link in the notes', go(() => SU.outingSheet(null, { where: x.place, notes: [x.text, x.url].filter(Boolean).join('\n') }))) : null,

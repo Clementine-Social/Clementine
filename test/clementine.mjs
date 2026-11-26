@@ -141,7 +141,7 @@ check(favs.every(x => x.pinned), 'show only pinned');
 const man = F.todayFaces(tf, new Date(2026, 10, 20), { now: NOW, cfg: { ...CZ.custom(tf).today, show: 'favs', sort: 'manual', order: ['fp', 'fz'] } });
 check(man[0]?.f.id === 'fp', 'my own order');
 check(CZ.custom({ settings: { custom: { today: { max: 999, show: 'x', sections: { order: ['polls', 'zzz'] } }, look: { accent: 'neon', fun: false } } } }).today.max === 40 && CZ.custom({ settings: { custom: { today: { sections: { order: ['polls'] } } } } }).today.sections.order[0] === 'polls', 'Today settings are cleaned and complete');
-check(CZ.custom({ settings: { custom: { look: { accent: 'neon', fun: false } } } }).look.accent === 'clementine' && CZ.custom({ settings: { custom: { look: { fun: false } } } }).look.fun === false, 'look settings are cleaned');
+check(CZ.custom({ settings: { custom: { look: { accent: 'neon', fun: false } } } }).look.accent === 'red' && CZ.custom({ settings: { custom: { look: { fun: false } } } }).look.fun === false, 'look settings are cleaned');
 check(F.cleanAvatar({ type: 'photo', photo: 'data:image/webp;base64,AAAA' })?.type === 'photo' && !F.cleanAvatar({ type: 'photo', photo: 'https://x/y.png' }) && !F.cleanAvatar({ type: 'photo', photo: 'data:image/webp;base64,' + 'A'.repeat(70000) }), 'only small inline photos are kept');
 check(F.cleanAvatar({ type: 'emoji', emoji: '🦊' }).emoji === '🦊' && !F.cleanAvatar({ type: 'emoji', emoji: 'way too long text' }), 'emoji faces');
 check(F.cleanAvatar({ type: 'char', char: { top: 'ghutra', eyes: 'nope' } }).char.eyes === 'dot', 'characters keep only known parts');
@@ -191,7 +191,7 @@ const M = mergeStates(A, B);
 check(!M.friends.a && M.friends.b.name === 'B2' && M.friends.c, 'newest edit wins per friend; a deletion holds');
 check(Object.keys(sanitize({ friends: { x: 'no', y: { id: 'y', name: 'Y', sched: 'bad' } } }).friends).length === 1, 'a damaged friend is dropped, a bad schedule repaired');
 const bk = checkBackup({ app: 'clementine', friends: { a: { name: 'A' }, b: 7 }, rotas: {} });
-check(bk.ok && bk.dropped.some(x => /unreadable friends/.test(x)) && bk.dropped.some(x => /not Clementine's: rotas/.test(x)), 'a backup is checked before a restore');
+check(bk.ok && bk.dropped.some(x => /unreadable friends/.test(x)) && bk.dropped.some(x => /not Sudachi's: rotas/.test(x)), 'a backup is checked before a restore');
 check(!checkBackup({ app: 'mandarin', rotas: {} }).ok, "another app's backup is refused");
 
 if (bad()) { console.log(`${bad()} check(s) FAILED`); process.exit(1); }

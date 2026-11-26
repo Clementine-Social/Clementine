@@ -85,7 +85,7 @@ await A.p.click('nav.tabs button[data-view=people]'); await sleep(200); await A.
 await A.p.click('#view-people button:has-text("Get birthdays from Google")');
 check(await until(A.p, () => !!document.querySelector('.sheet .gb-list')), 'Google’s birthdays are read and matched');
 const gbTxt = await A.p.locator('.sheet').innerText();
-check(/Zed Zane → Zed/.test(gbTxt) && /Bo Bright → Bo Bright \(colleague\)/.test(gbTxt) && /already saved/.test(gbTxt) && /1 not in Clementine/.test(gbTxt), 'matched to a friend, a colleague’s card, and Annie’s is already saved');
+check(/Zed Zane → Zed/.test(gbTxt) && /Bo Bright → Bo Bright \(colleague\)/.test(gbTxt) && /already saved/.test(gbTxt) && /1 not in Sudachi/.test(gbTxt), 'matched to a friend, a colleague’s card, and Annie’s is already saved');
 await A.p.click('.sheet .gb-loose summary'); await A.p.click('.sheet .gb-loose .chip'); await A.p.click('.sheet button:has-text("Save ticked")'); await sleep(600);
 const sg = await state(A.p);
 check(sg.friends.f2.birthday === '1991-02-03' && sg.friends.f2.dates.some(d => d.label === 'Anniversary' && d.date === '2015-06-01'), 'a friend’s birthday (with the year) and anniversary are saved');

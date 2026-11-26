@@ -1,14 +1,14 @@
-// Google for Clementine: sign-in (Google Identity Services token client), Calendar (busy time, plans, birthday events) and Drive.
+// Google for Sudachi: sign-in (Google Identity Services token client), Calendar (busy time, plans, birthday events) and Drive.
 // One Cloud project / web client for all the apps (Yuzu, Mephisto, Orange, Sinus…), no backend, no secret.
 //
 // Sign-in: the first connect shows Google's consent window. Afterwards a renewal (`prompt: ''`) goes through without a
 // screen, but phones only let Google's window open inside a tap — so renewals happen on the next tap anywhere in the
 // app (see renewOnTap), never from a timer. The one-hour token lives in localStorage on this device only.
 //
-// Drive layout (claude/drive-layout.md): Clementine's folder is found by its tag (citrusApp = clementine); until Citrus moves it,
-// it is My Apps/hub/clementine (later Citrus/Life/People - Clementine). Inside: state.json (the core, with friends and contacts,
+// Drive layout (claude/drive-layout.md): Sudachi's folder is found by its tag (citrusApp = clementine); until Citrus moves it,
+// it is My Apps/hub/clementine (later Citrus/Life/People - Sudachi). Inside: state.json (the core, with friends and contacts,
 // which Mandarin reads) + part-NN.json (cloudparts.js), status.json, contacts.json, backups/.
-// Clementine only READS other apps' files (mandarin › shifts.json for who works when, citrus › state.json once for the migration,
+// Sudachi only READS other apps' files (mandarin › shifts.json for who works when, citrus › state.json once for the migration,
 // citrus › plan.json for Plan's blocks);
 // it never writes into another app's folder, and never touches My Apps/Rotas (Mandarin's).
 //
@@ -16,7 +16,7 @@
 //  - folder ids cached by path and verified once per app session (one request for the deepest folder vouches for the path)
 //  - one in-flight lookup per path (parallel steps never create twin folders); writes to one file are queued
 //  - the Drive changes feed answers "anything new?" in one request; only what changed is read again
-//  - every file Clementine writes carries a content fingerprint (appProperties.h): identical content is never re-uploaded,
+//  - every file Sudachi writes carries a content fingerprint (appProperties.h): identical content is never re-uploaded,
 //    and other devices can tell what changed from the changes feed without downloading
 //  - state.json is written only after checking nobody else wrote it since we read it (else: pull, merge, write)
 //  - duplicates (a create whose answer was lost) are healed: newest wins, the rest go to the trash
@@ -194,7 +194,7 @@ const SAFE = /^(GET|HEAD|PATCH|PUT|DELETE)$/i;
 /** Authenticated fetch: retries what can be retried, plain-word errors, a 401 asks for a tap. `raw` returns bytes. */
 async function gfetch(url, opts = {}) {
   if (!isSignedIn()) { if (wasSignedIn()) auth.needsSignIn = true; throw new GoogleError(wasSignedIn() ? 'Google needs a tap to reconnect.' : 'Not signed in to Google.', { status: 401, auth: true }); }
-  if (navigator.onLine === false) throw new GoogleError('You\'re offline — nothing is lost; Clementine syncs when you\'re back.', { network: true, retryable: true });
+  if (navigator.onLine === false) throw new GoogleError('You\'re offline — nothing is lost; Sudachi syncs when you\'re back.', { network: true, retryable: true });
   const method = opts.method || 'GET';
   let res, msg = '';
   for (let attempt = 0; ; attempt++) {
@@ -207,7 +207,7 @@ async function gfetch(url, opts = {}) {
       clearTimeout(timer); if (e?.name === 'AbortError') stats.timeouts = (stats.timeouts || 0) + 1;
       // a dropped connection: repeat requests that are safe to send twice, for ~25 s
       if ((SAFE.test(method) || opts.retrySafe) && attempt < 5) { stats.retries++; await backoff(attempt); continue; }
-      fail(e?.name === 'AbortError' ? 'Timed out' : 'Network error'); throw new GoogleError(e?.name === 'AbortError' ? 'Google took too long to answer — Clementine tries again shortly.' : 'Google couldn\'t be reached — the connection dropped.', { network: true, retryable: true });
+      fail(e?.name === 'AbortError' ? 'Timed out' : 'Network error'); throw new GoogleError(e?.name === 'AbortError' ? 'Google took too long to answer — Sudachi tries again shortly.' : 'Google couldn\'t be reached — the connection dropped.', { network: true, retryable: true });
     }
     clearTimeout(timer);
     msg = '';
@@ -225,7 +225,7 @@ async function gfetch(url, opts = {}) {
   if (!msg) { try { msg = (await res.clone().json())?.error?.message || ''; } catch {} }
   if (res.status === 401 || (res.status === 403 && /insufficient|scope/i.test(msg))) { expireToken(); fail('Sign-in expired'); throw new GoogleError('Google needs a tap to reconnect.', { status: res.status, auth: true }); }
   fail(`${res.status} ${msg.trim() || res.statusText}`);
-  throw new GoogleError(res.status === 404 ? 'Not found on Drive.' : res.status >= 500 || res.status === 429 ? `Google is busy (${res.status}) — Clementine tries again later.` : `Google ${res.status}: ${msg.trim() || res.statusText}`, { status: res.status, retryable: res.status >= 500 || res.status === 429 });
+  throw new GoogleError(res.status === 404 ? 'Not found on Drive.' : res.status >= 500 || res.status === 429 ? `Google is busy (${res.status}) — Sudachi tries again later.` : `Google ${res.status}: ${msg.trim() || res.statusText}`, { status: res.status, retryable: res.status >= 500 || res.status === 429 });
 }
 function fail(m) { stats.errors++; stats.lastError = m; stats.lastErrorAt = Date.now(); }
 
@@ -282,13 +282,13 @@ function normalizeEvent(e, calendarId) {
 export async function createEvent(calendarId, { title, start, end, description = '', location = '', tag = '', colorId, key = '', reminders = null, recurrence = null, timeZone = '' }) {
   const body = { summary: title, description, location, start: { dateTime: start.toISOString() }, end: { dateTime: end.toISOString() }, extendedProperties: { private: { clementine: tag || 'event', ...(key ? { key } : {}) } } };
   if (colorId) body.colorId = colorId;
-  // alarms: minutes before the start, as pop-ups (your phone's Calendar app rings them even when Clementine is closed)
+  // alarms: minutes before the start, as pop-ups (your phone's Calendar app rings them even when Sudachi is closed)
   if (Array.isArray(reminders)) body.reminders = { useDefault: false, overrides: reminders.slice(0, 5).map(m => ({ method: 'popup', minutes: Math.max(0, Math.min(40320, +m || 0)) })) };
   if (Array.isArray(recurrence) && recurrence.length) { const tz = timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; body.recurrence = recurrence; body.start = { dateTime: start.toISOString(), timeZone: tz }; body.end = { dateTime: end.toISOString(), timeZone: tz }; }
   const j = await gfetch(`${CAL}/calendars/${encodeURIComponent(calendarId)}/events`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   return normalizeEvent(j, calendarId);
 }
-/** Find an event Clementine created earlier by its key (so a create whose answer was lost isn't made twice). */
+/** Find an event Sudachi created earlier by its key (so a create whose answer was lost isn't made twice). */
 export async function findEventByKey(calendarId, key, from, to) {
   const q = new URLSearchParams({ privateExtendedProperty: `key=${key}`, timeMin: from.toISOString(), timeMax: to.toISOString(), singleEvents: 'true', maxResults: '5' });
   const j = await gfetch(`${CAL}/calendars/${encodeURIComponent(calendarId)}/events?${q}`);
@@ -313,7 +313,7 @@ export async function ensureCalendar(name) {
   const j = await gfetch(`${CAL}/calendars`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ summary: name, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }) });
   return j.id;
 }
-/** Make the Clementine-tagged events in a range match `wanted` (creates the missing, deletes the extra, leaves the rest). */
+/** Make the Sudachi-tagged events in a range match `wanted` (creates the missing, deletes the extra, leaves the rest). */
 export async function syncTaggedEvents(calendarId, tag, from, to, wanted) {
   const existing = (await listEvents(calendarId, from, to)).filter(e => e.tag === tag);
   const key = (e) => `${e.title}|${e.start.toISOString()}|${e.end.toISOString()}`;
@@ -475,9 +475,9 @@ export async function changesSince(tokenStr, maxPages = 20) {
 // ════════════════════════════════════════ the hub
 export const APP = 'clementine';
 // Folders are found by their tag, never by path (claude/drive-layout.md, 17/11/2026): every app folder carries
-// appProperties.citrusApp = "<id>", so Citrus can move and rename it under Citrus/… and Clementine still finds it. Only when nothing
-// is tagged yet does Clementine fall back to the old path (My Apps/hub/<id>); its own folder is then created there if missing and
-// tagged at once. Clementine never renames or moves a folder, and never creates one by path once a tagged one exists anywhere.
+// appProperties.citrusApp = "<id>", so Citrus can move and rename it under Citrus/… and Sudachi still finds it. Only when nothing
+// is tagged yet does Sudachi fall back to the old path (My Apps/hub/<id>); its own folder is then created there if missing and
+// tagged at once. Sudachi never renames or moves a folder, and never creates one by path once a tagged one exists anywhere.
 const P = (root) => ({ hub: [root, 'hub'], other: (app) => [root, 'hub', app] });
 export const TAG = 'citrusApp';
 const tagCache = {};   // app → folder id (or null), checked once per app session
@@ -517,17 +517,17 @@ async function childFolder(parentId, name, create = true) {
   return id;
 }
 const backupsDir = async (root, create = true) => { const me = await meDir(root); return childFolder(me, 'backups', create); };
-/** Whether Clementine found its own folder by tag this session (for status.json › drive). */
+/** Whether Sudachi found its own folder by tag this session (for status.json › drive). */
 export const ownTagged = () => !!tagCache[APP];
 
-/** Folder ids Clementine watches in the changes feed: its own folder, and the folders of the apps it reads (Mandarin, Citrus). */
+/** Folder ids Sudachi watches in the changes feed: its own folder, and the folders of the apps it reads (Mandarin, Citrus). */
 export async function watchedFolders(root) {
   const [me, mandarin, citrus] = await Promise.all([meDir(root), folderOf(root, 'mandarin'), folderOf(root, 'citrus')]);
   const hub = await ensurePath(P(root).hub, { create: false }).catch(() => null);   // only looked up: My Apps must not come back after the move
   return { hub: hub || '', me, mandarin: mandarin || '', citrus: citrus || '' };
 }
 
-/** Clementine's small public files in its own folder: status.json (what Citrus shows) and contacts.json (handles other apps read). */
+/** Sudachi's small public files in its own folder: status.json (what Citrus shows) and contacts.json (handles other apps read). */
 export async function writeOwnFile(root, name, obj, { omit = ['updatedAt'] } = {}) { const dir = await meDir(root); return putJson(dir, name, obj, { omit, healTwins: true }); }
 
 /** Another app's JSON file, read only, from its tagged folder (or hub/<app>). null when it is not there. Twins are left alone (not ours to tidy). */
@@ -538,7 +538,7 @@ export async function readOtherFile(root, app, name) {
   return data && typeof data === 'object' ? { data, modifiedTime: file.modifiedTime, id: file.id } : null;
 }
 
-// ── Clementine's own state on Drive: a small core (state.json) + 8 part files (part-NN.json, cloudparts.js). Each file carries its
+// ── Sudachi's own state on Drive: a small core (state.json) + 8 part files (part-NN.json, cloudparts.js). Each file carries its
 // revision in appProperties.rev; one folder listing tells which files another device wrote since we last read or wrote them.
 // Only those are downloaded, and only the files whose content changed are uploaded (fingerprint in appProperties.h).
 let seenState = null;        // {id, rev, modifiedTime} of state.json as last read or written (kept for the changes feed)
@@ -563,7 +563,7 @@ async function setAside(dir, f) {
   delete fileIds[f.name]; delete seen[f.name]; delete ids[`file:${dir}/${f.name}`]; persistIds(); lastWritten.delete(`${dir}/${f.name}`); stats.healed++;   // the next save creates a fresh file of that name
 }
 /** Read what moved on Drive since we last looked. all: read every file (a fresh device, a full pass, a recovery).
- *  → null when Clementine has nothing on Drive yet, else { core (or null), parts {name: data}, changed: [names], salvaged } */
+ *  → null when Sudachi has nothing on Drive yet, else { core (or null), parts {name: data}, changed: [names], salvaged } */
 export async function loadRemoteState(root, { all = false } = {}) {
   const dir = await meDir(root);
   const by = await listMine(dir);
@@ -621,7 +621,7 @@ export const seenRev = (name) => seen[name] || '';
 /** Forget what was read (after a restore or a recovery, so the next pull reads every file). */
 export function forgetSeen() { seen = {}; seenState = null; saveSeen(); }
 
-// ── setup files: Claude (Drive connector) can leave setup.json in Clementine's own folder; the app proposes it, never applies it alone
+// ── setup files: Claude (Drive connector) can leave setup.json in Sudachi's own folder; the app proposes it, never applies it alone
 /** {data, id} or null. */
 export async function readSetupFile(root) {
   const dir = await folderOf(root, APP); if (!dir) return null;
@@ -674,7 +674,7 @@ export async function scanDrive(root) {
     for (const [key, group] of byName) {
       const isDir = key.startsWith('d:'); const name = key.slice(2);
       if (isDir) report.folders += group.length; else report.files += group.length;
-      // Clementine fixes what it owns (hub/clementine/); every other app's folder is shown, never touched
+      // Sudachi fixes what it owns (hub/clementine/); every other app's folder is shown, never touched
       const ours = (depth === 1 && path[1] === 'hub' && name === 'clementine') || (depth > 1 && path[2] === 'clementine');
       if (group.length > 1) (isDir ? report.twinFolders : report.twinFiles).push({ path: [...path, name].join('/'), fixable: ours, items: group.map(g => ({ id: g.id, modifiedTime: g.modifiedTime, createdTime: g.createdTime, size: +g.size || 0 })) });
       if (depth < 3) report.tree.push(`${'  '.repeat(depth)}${isDir ? '▸' : '·'} ${name}${group.length > 1 ? ` ×${group.length}` : ''}${ours || (depth === 0 && name === 'hub') ? '' : isDir ? '  (its app looks after it)' : ''}`);
@@ -708,7 +708,7 @@ export async function repairDrive(report) {
   return { moved, trashed };
 }
 
-// ════════════════════════════════════════ the weekly Claude loop (claude/claude-loop.md): a `claude` folder in Clementine's folder
+// ════════════════════════════════════════ the weekly Claude loop (claude/claude-loop.md): a `claude` folder in Sudachi's folder
 const claudeDir = async (root, create = true) => { const me = await meDir(root); return childFolder(me, 'claude', create); };
 /** clementine-packet-<weekStart>.json, updated in place; unchanged content is not uploaded again (fingerprint). */
 export async function writePacket(root, packet) {

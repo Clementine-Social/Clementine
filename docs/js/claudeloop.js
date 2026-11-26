@@ -1,5 +1,5 @@
-// The weekly Claude loop for Clementine (claude/claude-loop.md, after Orange 9.4.0). Pure functions (no DOM, no network).
-// Clementine writes a weekly packet (the week with your people, what its own rules can't settle, and its error log) into a
+// The weekly Claude loop for Sudachi (claude/claude-loop.md, after Orange 9.4.0). Pure functions (no DOM, no network).
+// Sudachi writes a weekly packet (the week with your people, what its own rules can't settle, and its error log) into a
 // `claude` folder in its Drive folder; a scheduled Claude run writes a review back. The review is outside input: it is checked
 // field by field, shown as text, and only allow-listed actions become buttons. Nothing changes without a tap.
 import { keyOf, fromKey, addDays, startOfDay } from './util.js';

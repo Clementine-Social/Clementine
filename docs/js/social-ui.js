@@ -1,4 +1,4 @@
-// Clementine's main screens: Today, Free (who is free, find a day), Outings; and the sheets they share (friend card editor,
+// Sudachi's main screens: Today, Free (who is free, find a day), Outings; and the sheets they share (friend card editor,
 // day sheet, find a day, plan a meet-up, log an outing). Ported from Citrus Maxima's Social tab on 16/11/2026.
 import { h, toast, keyOf, fromKey, addDays, startOfDay, relDay, fmtMin, DAY_SHORT, DAY_NAMES, MONTHS } from './util.js';
 import * as F from './social.js';
@@ -39,7 +39,7 @@ export const undoTo = (x, before) => { let y = x; for (const [coll, pre] of Obje
 const closeSheets = () => document.querySelectorAll('.sheet-bg').forEach(e => e.remove());
 const cc = () => S().settings?.cc || '966';
 /** One failing card must never blank the whole tab. */
-export const safe = (label, fn) => { try { return fn(); } catch (e) { console.error(`Clementine: ${label}`, e); return h('div', { class: 'card sc-broken' }, h('div', { class: 'small muted' }, `${label} could not be shown (${e.message}).`)); } };
+export const safe = (label, fn) => { try { return fn(); } catch (e) { console.error(`Sudachi: ${label}`, e); return h('div', { class: 'card sc-broken' }, h('div', { class: 'small muted' }, `${label} could not be shown (${e.message}).`)); } };
 const days = (n) => `${n} day${n === 1 ? '' : 's'}`;
 
 // ───────────── buttons for reaching someone
@@ -60,7 +60,7 @@ export function rotaPicker(cur, onPick, q0 = '') {
   const row = (p) => h('button', { class: `item rp-item ${p.key === cur ? 'sel' : ''}`, onClick: () => pick(p.key) }, h('div', { class: 'grow' }, h('div', { class: 'name' }, p.name), h('div', { class: 'meta' }, [R.UNIT_LABEL[p.unit] || p.unit, taken.get(p.key) && taken.get(p.key).rotaKey !== cur ? `already linked to ${F.shortName(taken.get(p.key))}` : ''].filter(Boolean).join(' · '))), p.key === cur ? h('span', { class: 'chip sel' }, 'linked') : null);
   const paint = () => {
     const qq = q.trim().toLowerCase(), fuzzy = qq ? new Set(R.match(q).map(p => p.key)) : null, hits = qq ? all.filter(p => p.name.toLowerCase().includes(qq) || fuzzy.has(p.key)) : all;
-    list.replaceChildren(...(!all.length ? [h('div', { class: 'empty small' }, 'No roster yet. Open Mandarin and load your rotas: Clementine reads who works when from it.')] : !hits.length ? [h('div', { class: 'empty small' }, `Nobody called “${q}” in the roster.`)]
+    list.replaceChildren(...(!all.length ? [h('div', { class: 'empty small' }, 'No roster yet. Open Mandarin and load your rotas: Sudachi reads who works when from it.')] : !hits.length ? [h('div', { class: 'empty small' }, `Nobody called “${q}” in the roster.`)]
       : ['GPs', 'Specialists', 'Nurses'].map(g => [g, hits.filter(p => p.group === g)]).filter(([, l]) => l.length).map(([g, l]) => h('div', { class: 'rp-group' }, h('div', { class: 'tiny dim rp-head' }, `${g} (${l.length})`), l.slice(0, 120).map(row)))));
   };
   const search = h('input', { type: 'search', class: 'dir-search', placeholder: 'Search the roster (spelling can be rough)', value: q, onInput: (e) => { q = e.target.value; paint(); } });
@@ -301,7 +301,7 @@ export async function planOuting({ who, date, start, minutes = 120, what = '', w
     const r = await ctx.addEvent({ title: `${what || 'Meet up'} with ${who.map(w => nameOf(w)).join(', ')}`, date, start, minutes, key: id });
     if (r.id) ctx.update(x => x.outings?.[id] ? { ...x, outings: { ...x.outings, [id]: { ...x.outings[id], eventId: r.id, at: Date.now() } } } : x, { silent: true });
     toast(r.status === 'queued' ? 'Planned: it goes into your calendar when you are back online' : r.status === 'cal' ? 'Planned and added to your calendar' : 'Planned (sign in to Google to put it on your calendar)', 'ok', { action: { label: 'Share card', run: () => CARD.shareOuting(S().outings[id], S()) } });
-  } catch { toast('Planned in Clementine (it could not be added to your calendar)', 'err'); }
+  } catch { toast('Planned in Sudachi (it could not be added to your calendar)', 'err'); }
   return id;
 }
 /** A planned outing that will not happen: the record goes, and its calendar event with it. */

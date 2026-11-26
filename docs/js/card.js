@@ -1,4 +1,4 @@
-// A shareable picture of a planned meet-up (what, when, where, who, who brings what), drawn on a canvas in Clementine's
+// A shareable picture of a planned meet-up (what, when, where, who, who brings what), drawn on a canvas in Sudachi's
 // colours and handed to the phone's Share sheet (WhatsApp, Snapchat…) or downloaded where sharing files is not supported.
 import { fromKey, DAY_NAMES, MONTHS, toast } from './util.js';
 import * as F from './social.js';
@@ -29,7 +29,7 @@ export async function drawOuting(o, s) {
     g.restore(); g.beginPath(); g.arc(px, py, 52, 0, Math.PI * 2); g.lineWidth = 7; g.strokeStyle = `hsl(${p.hue} 75% 62%)`; g.stroke(); });
   y += 110; g.fillStyle = '#e9dbe6'; g.font = `500 40px ${body}`; for (const l of wrap(g, who.map(p => p.name).join(', ') || 'Everyone welcome', W - 2 * x0).slice(0, 2)) { g.fillText(l, x0, y); y += 54; }
   if (o.bring?.length) { y += 40; g.fillStyle = '#ffd9c2'; g.font = `700 40px ${body}`; g.fillText('Who brings what', x0, y); y += 60; g.font = `500 38px ${body}`; for (const b of o.bring.slice(0, 6)) { g.fillStyle = b.done ? '#7fd3a0' : '#e9dbe6'; g.fillText(`${b.done ? '✓' : '•'}  ${b.item}${b.who ? ` — ${b.who === 'me' ? 'me' : F.nameOn(s, o, b.who)}` : ''}`, x0, y); y += 52; } }
-  g.fillStyle = '#8f7f90'; g.font = `600 30px ${body}`; g.fillText('Planned with Clementine', x0, H - 80);
+  g.fillStyle = '#8f7f90'; g.font = `600 30px ${body}`; g.fillText('Planned with Sudachi', x0, H - 80);
   return new Promise(r => c.toBlob(r, 'image/png'));
 }
 /** Share the card (phone Share sheet) or download it. */

@@ -1,4 +1,4 @@
-// How Clementine's data is laid out on Drive (claude/cloud-model.md, after Sudachi 1.4 and Zest 1.0): one core file (state.json:
+// How Sudachi's data is laid out on Drive (claude/cloud-model.md, after Sudachi 1.4 and Zest 1.0): one core file (state.json:
 // settings, tombstones, edit times, and the friends and contacts collections, which Mandarin reads from state.json for its
 // Call / WhatsApp buttons) and every other record (outings, touches, polls, groups, the wishlist, treats, life events, asks,
 // family links) split over 8 part files (part-00.json … part-07.json) by a hash of the record's id. Logging a call changes one

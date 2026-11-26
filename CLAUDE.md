@@ -1,4 +1,6 @@
-# Clementine — notes for Claude
+# Sudachi (formerly Clementine) — notes for Claude
+
+- Renamed 26/11/2026: the app shows **Sudachi** (social red `#ff4d5e`, logo: red wheel with a heart + small orange family wheel). Internal id stays `clementine` (Drive tag, status `app`, storage keys, packet names, repo URL) until a coordinated rename across Citrus, Mandarin and the drive layout.
 
 - Owner's app: Social & People, split from Citrus Maxima (Amaerys/citrus-maxima) on 16/11/2026, after Mandarin. Plain English in the UI, dates dd/mm/yyyy, metric.
 - One data owner per kind: every contact card (friends, family, colleagues, nurses), friends and groups, outings, polls, wishlist, treats, birthdays → Clementine. Shifts and rotas → Mandarin (read from `hub/mandarin/shifts.json` by `roster.js`). Goals → Citrus Plan. Never write into another app's Drive folder.

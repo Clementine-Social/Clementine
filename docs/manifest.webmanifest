@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Clementine",
-  "short_name": "Clementine",
+  "name": "Sudachi",
+  "short_name": "Sudachi",
   "description": "Your people and when you can see them: contact cards, who is free around your shifts, meet-ups, polls and birthdays. The social app of the citrus family.",
   "start_url": "./index.html",
   "scope": "./",
@@ -17,8 +17,8 @@
     "social",
     "lifestyle"
   ],
-  "background_color": "#1e1428",
-  "theme_color": "#1e1428",
+  "background_color": "#1d1216",
+  "theme_color": "#1d1216",
   "shortcuts": [
     {
       "name": "Who is free",

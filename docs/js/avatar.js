@@ -1,6 +1,6 @@
 // Faces: initials, an emoji, a little character you build, or a photo. Characters are drawn as SVG from a handful of parts
 // (body, eyes, mouth, something on top) in the person's hue, so they stay tiny in the synced file. Photos are cropped to a
-// square and shrunk on this device (≈ 15–40 KB) before they are saved, and never leave Clementine's own state.json.
+// square and shrunk on this device (≈ 15–40 KB) before they are saved, and never leave Sudachi's own state.json.
 import { h, toast } from './util.js';
 import { CHAR_PARTS, cleanAvatar } from './social.js';
 
@@ -96,7 +96,7 @@ export function avatarSheet({ cur, name, hue0, sheet, onSave, title = 'Face' }) 
     if (tab === 'emoji') { const inp = h('input', { value: a.type === 'emoji' ? a.emoji : '', placeholder: 'Type or pick an emoji', 'aria-label': 'Emoji', maxlength: 8, onInput: (e) => { const v = e.target.value.trim(); if (v) { a = { type: 'emoji', emoji: v, hue: a.hue, char: a.char }; paintPreview(); } } });
       part = h('div', {}, inp, h('div', { class: 'av-emojis' }, EMO.map(e => h('button', { class: `av-emo ${a.emoji === e ? 'sel' : ''}`, 'aria-label': e, onClick: () => { a = { type: 'emoji', emoji: e, hue: a.hue, char: a.char }; paint(); } }, e)))); }
     if (tab === 'photo') { const file = h('input', { type: 'file', accept: 'image/*', style: { display: 'none' }, onChange: async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; try { a = { type: 'photo', photo: await photoFromFile(f), hue: a.hue, char: a.char }; paint(); } catch (err) { toast(err.message, 'err'); } } });
-      part = h('div', { class: 'av-photo-pick' }, file, h('button', { class: 'btn primary', onClick: () => file.click() }, a.type === 'photo' ? 'Choose another photo' : 'Choose a photo'), h('div', { class: 'tiny dim' }, 'Cropped to a square and made small on this phone. Kept in Clementine’s own file on your Drive, never in the files other apps read.')); }
+      part = h('div', { class: 'av-photo-pick' }, file, h('button', { class: 'btn primary', onClick: () => file.click() }, a.type === 'photo' ? 'Choose another photo' : 'Choose a photo'), h('div', { class: 'tiny dim' }, 'Cropped to a square and made small on this phone. Kept in Sudachi’s own file on your Drive, never in the files other apps read.')); }
     body.replaceChildren(tabs, part, h('div', { class: 'tiny dim', style: { margin: '12px 0 6px' } }, 'Ring colour'), swatches());
   };
   const box = sheet([h('h2', {}, title), preview, body, h('div', { class: 'row wrap', style: { marginTop: '12px' } },

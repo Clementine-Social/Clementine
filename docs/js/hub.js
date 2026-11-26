@@ -1,4 +1,4 @@
-// What Clementine tells the other apps (pure, no DOM). Two small files in My Apps/hub/clementine:
+// What Sudachi tells the other apps (pure, no DOM). Two small files in My Apps/hub/clementine:
 //  - status.json   (HUB.md contract v2): one-line summary, today, next, metrics, pending, birthday tasks offered to Citrus, deep links.
 //  - contacts.json handles by rota key (phone, WhatsApp, Snapchat, Instagram, nickname) for Mandarin and Citrus to read.
 //                  Never notes, never birthdays' years, never anything about outings.
@@ -33,7 +33,7 @@ export function buildStatus(s, now = new Date(), { busyOf = () => [] } = {}) {
   if (up[0]) { const o = up[0], d = fromKey(o.date); bits.push(`${o.what || 'meet-up'} with ${names(o.who).join(', ') || 'friends'} ${dayWord(d, now)}${o.start != null ? ` ${F.hhmm(o.start)}` : ''}`); }
   else if (best) bits.push(`free with ${names(best.who).slice(0, 3).join(', ')} ${dayWord(best.date, now)} ${part(best.window[0])}`);
   if (!bits.length && od[0]) bits.push(`${F.shortName(od[0].f)} not seen for a while`);
-  if (!bits.length) bits.push(friends.length ? `${friends.length} friends · nothing planned` : 'add your friends in Clementine');
+  if (!bits.length) bits.push(friends.length ? `${friends.length} friends · nothing planned` : 'add your friends in Sudachi');
   const pending = [];
   for (const b of soonB) pending.push(bdayWords(b));
   if (due.length) pending.push(`${due.length} outing${due.length > 1 ? 's' : ''} to confirm`);
@@ -67,8 +67,8 @@ export function buildStatus(s, now = new Date(), { busyOf = () => [] } = {}) {
     { id: 'call', label: 'Log a call', url: `${base}?do=call`, icon: '📞', minutes: 1 },
   ];
   return {
-    app: 'clementine', title: 'Clementine', icon: '🍊', color: '#ff6a3d', url: base, contract: CONTRACT,
-    drive: { byTag: true },   // claude/drive-layout.md: every folder Clementine uses is found by its citrusApp tag, so Citrus may move them
+    app: 'clementine', title: 'Sudachi', icon: '🫂', color: '#ff4d5e', url: base, contract: CONTRACT,
+    drive: { byTag: true },   // claude/drive-layout.md: every folder Sudachi uses is found by its citrusApp tag, so Citrus may move them
     updatedAt: now.toISOString(),
     summary: bits.join(' · ').slice(0, 140),
     today: { date: t, done: !due.length },

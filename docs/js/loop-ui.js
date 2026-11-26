@@ -35,15 +35,15 @@ export function reviewSheet(week) {
     r.needsYou.length ? h('div', { class: 'card warn' }, h('div', { class: 'title' }, 'Needs your decision'), r.needsYou.map(x => h('div', { class: 'small' }, x))) : null,
     r.shipped.length ? h('section', { class: 'pf-sec' }, h('h3', {}, 'Fixed in the app'), r.shipped.map(x => h('div', { class: 'small' }, `${x.version}: ${x.what}`))) : null,
     r.full.length ? h('details', { class: 'pf-sec' }, h('summary', { class: 'title' }, 'The full report'), r.full.map(sec)) : null,
-    r.dropped ? h('div', { class: 'tiny dim' }, `${r.dropped} suggestion${r.dropped === 1 ? ' was' : 's were'} not in a form Clementine can apply, so ${r.dropped === 1 ? 'it shows' : 'they show'} as text only.`) : null,
-    h('div', { class: 'tiny dim', style: { marginTop: '10px' } }, 'Written by a scheduled Claude run from the weekly packet Clementine keeps on your Drive. It changes nothing by itself.')]);
+    r.dropped ? h('div', { class: 'tiny dim' }, `${r.dropped} suggestion${r.dropped === 1 ? ' was' : 's were'} not in a form Sudachi can apply, so ${r.dropped === 1 ? 'it shows' : 'they show'} as text only.`) : null,
+    h('div', { class: 'tiny dim', style: { marginTop: '10px' } }, 'Written by a scheduled Claude run from the weekly packet Sudachi keeps on your Drive. It changes nothing by itself.')]);
 }
 /** Settings card: turn the loop on or off, ask your own question, send now, read the reviews. */
 export function loopCard({ sendNow, last }) {
   const s = S(), c = ctx.custom().loop, list = CL.reviewList(s);
   const note = h('textarea', { rows: 2, class: 'inp', dir: 'auto', placeholder: 'A question for this week’s review (optional)', value: c.note, onChange: () => ctx.update(x => ctx.setCustom(x, 'loop', { note: note.value })) });
   return h('div', { class: 'card' }, h('div', { class: 'row' }, h('div', { class: 'title grow' }, 'Weekly review from Claude'), h('button', { class: `chip ${c.on ? 'sel' : ''}`, 'aria-pressed': String(c.on), onClick: () => { ctx.update(x => ctx.setCustom(x, 'loop', { on: !c.on })); ctx.render(); } }, c.on ? 'On' : 'Off')),
-    h('div', { class: 'small muted' }, 'Each week Clementine keeps a short packet in its Drive folder: who you saw and called, your circles, what its own rules could not settle, and any errors. A scheduled Claude run reads it on Friday and writes a review back. First names only: no phone numbers, handles, notes or photos.'),
+    h('div', { class: 'small muted' }, 'Each week Sudachi keeps a short packet in its Drive folder: who you saw and called, your circles, what its own rules could not settle, and any errors. A scheduled Claude run reads it on Friday and writes a review back. First names only: no phone numbers, handles, notes or photos.'),
     c.on ? [note, h('div', { class: 'row wrap', style: { marginTop: '8px' } }, h('button', { class: 'btn sm', onClick: sendNow }, '⇪ Send this week’s packet now'), h('span', { class: 'tiny dim' }, last ? `last sent ${last}` : 'not sent yet'))] : null,
     list.length ? h('div', { class: 'list', style: { marginTop: '10px' } }, list.slice(0, 8).map(r => h('div', { class: 'item clickable', onClick: () => reviewSheet(r.id) }, h('div', { class: 'grow' }, h('div', { class: 'name' }, `${r.read ? '' : '● '}${dmy(r.week.start)}: ${r.headline || 'review'}`), h('div', { class: 'meta' }, [r.score ? `${r.score.value}/100` : '', `${r.answers.length} suggestion${r.answers.length === 1 ? '' : 's'}`].filter(Boolean).join(', ')))))) : h('div', { class: 'tiny dim', style: { marginTop: '8px' } }, 'No review yet.'));
 }

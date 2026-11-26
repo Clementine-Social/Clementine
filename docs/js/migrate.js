@@ -1,7 +1,7 @@
-// Taking over the social parts of Citrus (pure). Clementine reads My Apps/hub/citrus/state.json (or a Citrus backup file) and
+// Taking over the social parts of Citrus (pure). Sudachi reads My Apps/hub/citrus/state.json (or a Citrus backup file) and
 // copies what it now owns: friends (and family), contact cards for colleagues, outings and the last-seen log, time polls, the
 // wishlist, team treats, and the Social timing (wake / late / shortest meet-up). It never writes into Citrus's file; Citrus
-// stops writing friends and contacts once Clementine is live. Running it twice is harmless: the copy is merged record by
+// stops writing friends and contacts once Sudachi is live. Running it twice is harmless: the copy is merged record by
 // record, newest edit wins.
 import { mergeStates, sanitize } from './store.js';
 
@@ -9,7 +9,7 @@ const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 export const TAKE = ['friends', 'contacts', 'outings', 'polls', 'wishlist', 'treats'];
 const TOMB = /^(friend|contact|outing|poll|wish|treat|touch):/;
 
-/** The social part of a Citrus state, shaped as a Clementine state. → {part, counts} (part is null when there is nothing to take). */
+/** The social part of a Citrus state, shaped as a Sudachi state. → {part, counts} (part is null when there is nothing to take). */
 export function socialPart(citrus) {
   if (!isObj(citrus)) return { part: null, counts: {} };
   const c = sanitize(citrus), part = { updatedAt: +c.updatedAt || 0, stamps: {}, deleted: {}, settings: {} }, counts = {};
@@ -44,5 +44,5 @@ export function describe(counts) {
   return Object.entries(counts).filter(([k, n]) => n && k !== 'timing').map(([k, n]) => `${n} ${W[k] ? W[k][n === 1 ? 0 : 1] : k}`).join(' · ') || 'nothing social';
 }
 const CITRUS_ONLY = ['tasks', 'goals', 'plan', 'rotas', 'memos', 'media', 'notes', 'dayLog', 'habits', 'aims', 'study', 'chores', 'swaps'];
-/** A backup that is not Clementine's own: anything without app:"clementine" that holds a Citrus-only key. */
+/** A backup that is not Sudachi's own: anything without app:"clementine" that holds a Citrus-only key. */
 export function looksLikeCitrus(j) { return isObj(j) && j.app !== 'clementine' && (j.app === 'citrus' || CITRUS_ONLY.some(k => k in j)); }

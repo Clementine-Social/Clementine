@@ -1,4 +1,4 @@
-// Life around your people — ideas taken from the best people apps and made to fit Clementine. Pure functions (no DOM).
+// Life around your people — ideas taken from the best people apps and made to fit Sudachi. Pure functions (no DOM).
 //  · circles of closeness (Fabriq, after Dunbar) with a keep-in-touch gap per circle
 //  · life events (Monica, Clay): new job, moved, baby… with a nudge to ask how it went
 //  · things to ask about next time (Monica's reminders, Fabriq's conversation starters)
@@ -231,7 +231,7 @@ export function rsvpLine(o) {
 /** Food notes of the people coming, for the host: [{f, food}]. */
 export const foodNotes = (s, o) => (o?.who || []).map(id => s.friends?.[id]).filter(f => f?.food).map(f => ({ f, food: f.food }));
 
-// ════════════════════════════════════════ something shared to Clementine (the installed app is a share target)
+// ════════════════════════════════════════ something shared to Sudachi (the installed app is a share target)
 /** Text, a link or a contact shared from another app → what it most likely is. Pure. → {text, url, place, phone, name, date} */
 export function parseShared({ title = '', text = '', url = '' } = {}) {
   const all = `${title}\n${text}\n${url}`.trim(), clean = (x) => String(x || '').replace(/\s+/g, ' ').trim();
@@ -255,7 +255,7 @@ export function bringNeeds(s, now = new Date(), days = 7) {
   return out;
 }
 /** Zest says what was bought (extra.shopping.bought: [{name, date}]): your bring items with the same name, bought on or after
- *  the plan was made, are ticked. Only Clementine's own data changes. → {state, ticked: [item names]} */
+ *  the plan was made, are ticked. Only Sudachi's own data changes. → {state, ticked: [item names]} */
 export function boughtFrom(s, bought, now = new Date()) {
   const list = Array.isArray(bought) ? bought.filter(b => b && typeof b.name === 'string' && /^\d{4}-\d\d-\d\d$/.test(b.date || '')) : [];
   if (!list.length) return { state: s, ticked: [] };

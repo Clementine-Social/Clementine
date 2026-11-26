@@ -1,5 +1,5 @@
 // People and time together: contact cards, friends, who is free when, when you and they overlap, and what to do with that time.
-// Pure functions (no DOM). Shifts come from Mandarin's roster (roster.js); everything else is Clementine's own state.
+// Pure functions (no DOM). Shifts come from Mandarin's roster (roster.js); everything else is Sudachi's own state.
 // Ported from Citrus Maxima's Social (social.js) on 16/11/2026, with the rota reading moved to roster.js.
 import { keyOf, fromKey, addDays, startOfDay } from './util.js';
 import * as R from './roster.js';

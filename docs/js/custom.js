@@ -1,4 +1,4 @@
-// Your choices for how Clementine looks and behaves — synced with your state (settings.custom), unlike the per-device interface.
+// Your choices for how Sudachi looks and behaves — synced with your state (settings.custom), unlike the per-device interface.
 // Pure: defaults, sanitising and small getters. Settings › Customise edits it. `social` is the same shape Citrus used, so the
 // migration brings your wake / late / shortest-meet timing over unchanged.
 export const TABS = [['today', 'Today'], ['free', 'Free'], ['people', 'People'], ['outings', 'Outings'], ['plans', 'Plans']];
@@ -16,7 +16,7 @@ export const DEFAULTS = {
 export const SECTIONS = [['rings', 'How it stands (rings)'], ['week', 'The week strip'], ['due', 'Did it happen?'], ['birthdays', 'Birthdays and dates'], ['asks', 'Things to ask'], ['overdue', 'People you have not been in touch with'], ['money', 'Money between you'], ['polls', 'Open polls'], ['memories', 'Memories and anniversaries'], ['treat', 'Team treats'], ['review', 'The weekly review from Claude']];
 export const FACE_SHOW = [['free', 'Who is free today'], ['favs', 'Favourites only'], ['pinned', 'Only people I pin']];
 export const FACE_SORT = [['free', 'Free soonest'], ['longest', 'Most time together'], ['overdue', 'Most overdue'], ['name', 'Name'], ['manual', 'My own order']];
-export const ACCENTS = [['clementine', 'Clementine', '#ff6a3d'], ['peach', 'Peach', '#ff9466'], ['berry', 'Berry', '#ff4f8b'], ['lime', 'Lime', '#8fd14f'], ['sky', 'Sky', '#4fb4ff'], ['grape', 'Grape', '#a77bff']];
+export const ACCENTS = [['red', 'Sudachi red', '#ff4d5e'], ['clementine', 'Orange', '#ff6a3d'], ['peach', 'Peach', '#ff9466'], ['berry', 'Berry', '#ff4f8b'], ['lime', 'Lime', '#8fd14f'], ['sky', 'Sky', '#4fb4ff'], ['grape', 'Grape', '#a77bff']];
 const arr = (v, ok) => Array.isArray(v) ? [...new Set(v.filter(x => ok.includes(x)))] : [];
 const num = (v, lo, hi, d) => Number.isFinite(+v) && v !== '' && v !== null ? Math.max(lo, Math.min(hi, Math.round(+v))) : d;
 const ids = (l) => l.map(x => Array.isArray(x) ? x[0] : x);
@@ -35,7 +35,7 @@ export function custom(s) {
       return { show: ids(FACE_SHOW).includes(t.show) ? t.show : 'free', sort: ids(FACE_SORT).includes(t.sort) ? t.sort : 'free', max: num(t.max, 3, 40, 12), order: Array.isArray(t.order) ? t.order.filter(x => typeof x === 'string').slice(0, 200) : [],
         sections: { order: [...so, ...ids(SECTIONS).filter(x => !so.includes(x))], hidden: arr(t.sections?.hidden, ids(SECTIONS)) },
         hidden: { date: /^\d{4}-\d\d-\d\d$/.test(hid.date || '') ? hid.date : '', ids: Array.isArray(hid.ids) ? hid.ids.filter(x => typeof x === 'string').slice(0, 100) : [] } }; })(),
-    look: (() => { const l = c.look || {}; return { accent: ids(ACCENTS).includes(l.accent) ? l.accent : 'clementine', shape: ['bubbly', 'classic'].includes(l.shape) ? l.shape : 'bubbly', density: ['comfy', 'compact'].includes(l.density) ? l.density : 'comfy', fun: l.fun !== false }; })(),
+    look: (() => { const l = c.look || {}; return { accent: ids(ACCENTS).includes(l.accent) ? l.accent : 'red', shape: ['bubbly', 'classic'].includes(l.shape) ? l.shape : 'bubbly', density: ['comfy', 'compact'].includes(l.density) ? l.density : 'comfy', fun: l.fun !== false }; })(),
     me: { avatar: c.me?.avatar && typeof c.me.avatar === 'object' ? c.me.avatar : null },
     loop: { on: c.loop?.on !== false, note: String(c.loop?.note || '').slice(0, 600) },   // the weekly Claude loop (claude/claude-loop.md)
   };

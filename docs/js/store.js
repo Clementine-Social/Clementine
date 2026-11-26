@@ -1,5 +1,5 @@
-// Single source of truth for Clementine. Kept twice on the device (IndexedDB slots + a localStorage quick copy) and on Google
-// Drive in Clementine's own tagged folder (core + parts, cloudparts.js).
+// Single source of truth for Sudachi. Kept twice on the device (IndexedDB slots + a localStorage quick copy) and on Google
+// Drive in Sudachi's own tagged folder (core + parts, cloudparts.js).
 // Three promises: a malformed record never reaches the views (sanitize on load, restore and merge), a merge of two devices
 // never drops an edit (every collection merges per record or per field, by edit time), and a damaged localStorage copy is
 // kept and recovered instead of silently replaced.

@@ -1,5 +1,5 @@
 // People: friends and family, every colleague in the roster with their contact card, birthdays, and saved groups.
-// Clementine owns every contact card (phone, WhatsApp, Snapchat, Instagram, birthday, notes); Mandarin and Citrus read the
+// Sudachi owns every contact card (phone, WhatsApp, Snapchat, Instagram, birthday, notes); Mandarin and Citrus read the
 // handles from hub/clementine. A colleague's card is linked to their rota row by rota key; a friend's card is their friend record.
 import { h, toast, keyOf, fromKey, addDays, startOfDay, relDay, DAY_SHORT, MONTHS } from './util.js';
 import * as F from './social.js';
@@ -92,7 +92,7 @@ export async function googleBirthdaysSheet() {
   const matched = ms.map((m, i) => [m, i]).filter(([m]) => m.target), loose = ms.map((m, i) => [m, i]).filter(([m]) => !m.target && m.item.kind === 'birthday');
   wrap.replaceChildren(h('div', { class: 'small muted' }, `Found ${items.length}. Ticked ones are saved; ones that differ from what you have are left unticked.`),
     matched.length ? h('div', { class: 'list gb-list' }, matched.map(([m, i]) => row(m, i))) : h('div', { class: 'small muted' }, 'None matched your friends or colleagues by name.'),
-    loose.length ? h('details', { class: 'gb-loose' }, h('summary', { class: 'small' }, `${loose.length} not in Clementine — add some as friends?`), h('div', { class: 'chips', style: { marginTop: '8px' } }, loose.map(([m, i]) => h('button', { class: 'chip', 'aria-pressed': 'false', onClick: (e) => { addNew.has(i) ? addNew.delete(i) : addNew.add(i); e.currentTarget.classList.toggle('sel', addNew.has(i)); e.currentTarget.setAttribute('aria-pressed', String(addNew.has(i))); } }, `${m.item.name} · ${fmt(m.item.date)}`)))) : null,
+    loose.length ? h('details', { class: 'gb-loose' }, h('summary', { class: 'small' }, `${loose.length} not in Sudachi — add some as friends?`), h('div', { class: 'chips', style: { marginTop: '8px' } }, loose.map(([m, i]) => h('button', { class: 'chip', 'aria-pressed': 'false', onClick: (e) => { addNew.has(i) ? addNew.delete(i) : addNew.add(i); e.currentTarget.classList.toggle('sel', addNew.has(i)); e.currentTarget.setAttribute('aria-pressed', String(addNew.has(i))); } }, `${m.item.name} · ${fmt(m.item.date)}`)))) : null,
     h('div', { class: 'row wrap', style: { marginTop: '12px' } }, h('button', { class: 'btn primary grow', onClick: (e) => {
       const chosen = [...pick].map(i => ms[i]), adds = [...addNew].map(i => ms[i].item);
       if (!chosen.length && !adds.length) return toast('Tick at least one', 'err');
